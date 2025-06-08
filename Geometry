@@ -1,0 +1,75 @@
+import adsk.core, adsk.fusion, traceback
+
+def run(context):
+    ui = None
+    try:
+        app       = adsk.core.Application.get()
+        ui        = app.userInterface
+        design    = adsk.fusion.Design.cast(app.activeProduct)
+        rootComp  = design.rootComponent
+        bodies    = rootComp.bRepBodies
+
+        # 1. Count and name fillets & chamfers
+        filletFeatures  = rootComp.features.filletFeatures
+        chamferFeatures = rootComp.features.chamferFeatures
+
+        filletCount = filletFeatures.count
+        filletNames = [filletFeatures.item(i).name for i in range(filletCount)]
+
+        chamferCount = chamferFeatures.count
+        chamferNames = [chamferFeatures.item(i).name for i in range(chamferCount)]
+
+        # 2. Compute bounding box (in mm)
+        bb0 = bodies.item(0).boundingBox
+        xmin, ymin, zmin = bb0.minPoint.x, bb0.minPoint.y, bb0.minPoint.z
+        xmax, ymax, zmax = bb0.maxPoint.x, bb0.maxPoint.y, bb0.maxPoint.z
+        for i in range(1, bodies.count):
+            bb = bodies.item(i).boundingBox
+            xmin = min(xmin, bb.minPoint.x)
+            ymin = min(ymin, bb.minPoint.y)
+            zmin = min(zmin, bb.minPoint.z)
+            xmax = max(xmax, bb.maxPoint.x)
+            ymax = max(ymax, bb.maxPoint.y)
+            zmax = max(zmax, bb.maxPoint.z)
+
+        width, depth, height = (xmax-xmin)*10, (ymax-ymin)*10, (zmax-zmin)*10
+
+        # 3. Decide whether to show material, appearance, or neither
+        matObj = rootComp.material
+        matName = matObj.name if matObj else None
+
+        appearanceName = None
+        if not matName:
+            for i in range(bodies.count):
+                body = bodies.item(i)
+                # bodies have an .appearance property
+                if hasattr(body, 'appearance') and body.appearance:
+                    appearanceName = body.appearance.name
+                    break
+
+        if matName:
+            matAppStr = f"► Material: {matName}"
+        elif appearanceName:
+            matAppStr = f"► Appearance: {appearanceName}"
+        else:
+            matAppStr = "► No material found"
+
+        # 4. Build the message
+        msg = f"► Model extents (mm): W={width:.1f}, D={depth:.1f}, H={height:.1f}\n\n"
+        msg += matAppStr + "\n\n"
+
+        msg += f"► Fillets found: {filletCount}\n"
+        if filletCount:
+            msg += "   • " + "\n   • ".join(filletNames) + "\n"
+        msg += "\n"
+
+        msg += f"► Chamfers found: {chamferCount}\n"
+        if chamferCount:
+            msg += "   • " + "\n   • ".join(chamferNames)
+
+        # 5. Display the summary
+        ui.messageBox(msg, "Geometry & Material Summary")
+
+    except:
+        if ui:
+            ui.messageBox('Failed:\n{}'.format(traceback.format_exc()))
