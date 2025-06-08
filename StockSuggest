@@ -1,0 +1,92 @@
+import adsk.core, adsk.fusion, traceback
+
+def run(context):
+    app = adsk.core.Application.get()
+    ui  = app.userInterface
+    try:
+        # 1) Ask for machine type
+        machineInput, cancelled = ui.inputBox(
+            'Enter machine type for stock suggestion:\n"Turning" or "Milling"',
+            'Select Machine'
+        )
+        if cancelled:  # user hit Cancel
+            ui.messageBox("➜ Script cancelled by user.", "Debug")
+            return
+
+        machineType = machineInput.strip().title()
+        ui.messageBox(f"➜ You chose: {machineType}", "Debug")
+
+        if machineType not in ('Turning','Milling'):
+            ui.messageBox(f'Unknown machine type "{machineType}". Aborting.', "Error")
+            return
+
+
+        # ─── 2) Grab the model extents & material ───────────────────────────
+        design   = adsk.fusion.Design.cast(app.activeProduct)
+        rootComp = design.rootComponent
+        bodies   = rootComp.bRepBodies
+
+        # Compute bounding box in mm
+        bb0 = bodies.item(0).boundingBox
+        xmin, ymin, zmin = bb0.minPoint.x, bb0.minPoint.y, bb0.minPoint.z
+        xmax, ymax, zmax = bb0.maxPoint.x, bb0.maxPoint.y, bb0.maxPoint.z
+        for i in range(1, bodies.count):
+            bb = bodies.item(i).boundingBox
+            xmin, ymin, zmin = min(xmin, bb.minPoint.x), min(ymin, bb.minPoint.y), min(zmin, bb.minPoint.z)
+            xmax, ymax, zmax = max(xmax, bb.maxPoint.x), max(ymax, bb.maxPoint.y), max(zmax, bb.maxPoint.z)
+
+        width, depth, height = (xmax-xmin)*10, (ymax-ymin)*10, (zmax-zmin)*10
+        ui.messageBox(f"➜ Extents (mm): W={width:.1f}, D={depth:.1f}, H={height:.1f}", "Debug")  # CHECKPOINT
+
+        matObj  = rootComp.material
+        matName = matObj.name if matObj else 'Unknown'
+        ui.messageBox(f"➜ Detected material: {matName}", "Debug")  # CHECKPOINT
+
+        # ─── 3) Tiny stock “database” ───────────────────────────────────────
+        stockDB = {
+            'Turning': {
+                'Aluminum': [{'diameter':25,'length':100},{'diameter':30,'length':150},{'diameter':40,'length':200}],
+                'Steel':    [{'diameter':20,'length':100},{'diameter':25,'length':150},{'diameter':30,'length':200}],
+                'Default':  [{'diameter':30,'length':100},{'diameter':40,'length':150}]
+            },
+            'Milling': {
+                'Aluminum': [{'width':150,'depth':150,'height':50},{'width':200,'depth':200,'height':100}],
+                'Steel':    [{'width':100,'depth':100,'height':50},{'width':150,'depth':100,'height':75}],
+                'Default':  [{'width':150,'depth':150,'height':75},{'width':200,'depth':200,'height':100}]
+            }
+        }
+
+        # pick the right material list
+        key = 'Default'
+        if 'Aluminum' in matName: key = 'Aluminum'
+        elif 'Steel' in matName or 'Iron' in matName: key = 'Steel'
+        candidates = stockDB[machineType].get(key, stockDB[machineType]['Default'])
+
+        # ─── 4) Find first that fits ─────────────────────────────────────────
+        suggestion = None
+        if machineType == 'Turning':
+            reqDia, reqLen = max(width,depth), height
+            for s in candidates:
+                if s['diameter'] >= reqDia and s['length'] >= reqLen:
+                    suggestion = s
+                    break
+        else:
+            reqW, reqD, reqH = width, depth, height
+            for s in candidates:
+                if s['width']>=reqW and s['depth']>=reqD and s['height']>=reqH:
+                    suggestion = s
+                    break
+
+        # ─── 5) Show final recommendation ────────────────────────────────────
+        if suggestion:
+            if machineType == 'Turning':
+                msg = f"Suggested Turning bar:\nØ{s['diameter']:.0f} mm × {s['length']:.0f} mm"
+            else:
+                msg = f"Suggested Milling block:\n{s['width']:.0f} × {s['depth']:.0f} × {s['height']:.0f} mm"
+        else:
+            msg = f"No suitable stock found for {machineType}/{key}."
+
+        ui.messageBox(msg, "Stock Recommendation")
+
+    except:
+        ui.messageBox('Error:\n' + traceback.format_exc(), "Error")
