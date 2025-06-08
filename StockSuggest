@@ -65,17 +65,24 @@ def run(context):
         # ─── 4) Find first that fits ─────────────────────────────────────────
         suggestion = None
         if machineType == 'Turning':
-            reqDia, reqLen = max(width,depth), height
+            # For turning bars: part length is along Y (depth),
+            # bar diameter must cover the biggest cross‐section (X or Z)
+            reqDia = max(width, height)
+            reqLen = depth
             for s in candidates:
                 if s['diameter'] >= reqDia and s['length'] >= reqLen:
                     suggestion = s
                     break
         else:
+            # Milling blocks: width × depth × height
             reqW, reqD, reqH = width, depth, height
             for s in candidates:
-                if s['width']>=reqW and s['depth']>=reqD and s['height']>=reqH:
+                if s['width']  >= reqW and \
+                   s['depth']  >= reqD and \
+                   s['height'] >= reqH:
                     suggestion = s
                     break
+
 
         # ─── 5) Show final recommendation ────────────────────────────────────
         if suggestion:
