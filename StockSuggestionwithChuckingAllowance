@@ -1,0 +1,138 @@
+import adsk.core, adsk.fusion, traceback
+
+def run(context):
+    app = adsk.core.Application.get()
+    ui  = app.userInterface
+
+    try:
+        # 1) Machine selection
+        machineInput, cancelled = ui.inputBox(
+            'Enter machine type for stock suggestion:\n"Turning" or "Milling"',
+            'Select Machine'
+        )
+        if cancelled:
+            return
+        machineType = machineInput.strip().title()
+        if machineType not in ('Turning', 'Milling'):
+            ui.messageBox(f'Unknown machine type "{machineType}".', "Error")
+            return
+
+        # 2) Chuck margin (required)
+        chuckStr, cancelled = ui.inputBox(
+            'Enter extra length for chucking (mm). This is required:',
+            'Chuck Margin'
+        )
+        if cancelled or not chuckStr.strip():
+            ui.messageBox('Chuck margin is required. Aborting.', "Error")
+            return
+        try:
+            chuckMargin = float(chuckStr)
+        except:
+            ui.messageBox('Invalid number for chuck margin. Aborting.', "Error")
+            return
+
+        # 3) Facing/cleanup allowance (optional)
+        faceStr, cancelled = ui.inputBox(
+            'Enter extra allowance for facing and cleanup passes (mm). Leave blank for 0:',
+            'Facing Allowance'
+        )
+        if cancelled or not faceStr.strip():
+            faceAllowance = 0.0
+        else:
+            try:
+                faceAllowance = float(faceStr)
+            except:
+                ui.messageBox('Invalid number for facing allowance. Using 0.', "Warning")
+                faceAllowance = 0.0
+
+        # 4) Geometry & material detection (unchanged)
+        design   = adsk.fusion.Design.cast(app.activeProduct)
+        rootComp = design.rootComponent
+        bodies   = rootComp.bRepBodies
+
+        bb0 = bodies.item(0).boundingBox
+        xmin, ymin, zmin = bb0.minPoint.x, bb0.minPoint.y, bb0.minPoint.z
+        xmax, ymax, zmax = bb0.maxPoint.x, bb0.maxPoint.y, bb0.maxPoint.z
+        for i in range(1, bodies.count):
+            bb = bodies.item(i).boundingBox
+            xmin = min(xmin, bb.minPoint.x)
+            ymin = min(ymin, bb.minPoint.y)
+            zmin = min(zmin, bb.minPoint.z)
+            xmax = max(xmax, bb.maxPoint.x)
+            ymax = max(ymax, bb.maxPoint.y)
+            zmax = max(zmax, bb.maxPoint.z)
+
+        width, depth, height = (xmax-xmin)*10, (ymax-ymin)*10, (zmax-zmin)*10
+
+        matObj  = rootComp.material
+        matName = matObj.name if matObj else 'Unknown'
+
+        # 5) Tiny stock database (unchanged) …
+        stockDB = {
+            'Turning': {
+                'Aluminum': [{'diameter':25,'length':100},
+                             {'diameter':30,'length':150},
+                             {'diameter':40,'length':200}],
+                'Steel':    [{'diameter':20,'length':100},
+                             {'diameter':25,'length':150},
+                             {'diameter':30,'length':200}],
+                'Default':  [{'diameter':30,'length':100},
+                             {'diameter':40,'length':150}]
+            },
+            'Milling': {
+                'Aluminum': [{'width':150,'depth':150,'height':50},
+                             {'width':200,'depth':200,'height':100}],
+                'Steel':    [{'width':100,'depth':100,'height':50},
+                             {'width':150,'depth':100,'height':75}],
+                'Default':  [{'width':150,'depth':150,'height':75},
+                             {'width':200,'depth':200,'height':100}]
+            }
+        }
+        # choose material list
+        key = 'Default'
+        if 'Aluminum' in matName:   key = 'Aluminum'
+        elif 'Steel' in matName or 'Iron' in matName: key = 'Steel'
+        candidates = stockDB[machineType].get(key,
+                       stockDB[machineType]['Default'])
+
+        # 6) Stock selection with waste margins
+        suggestion = None
+        if machineType == 'Turning':
+            # apply both allowances: diameter grows by faceAllowance,
+            # length grows by chuckMargin + faceAllowance
+            reqDia = max(width, height) + faceAllowance
+            reqLen = depth + chuckMargin + faceAllowance
+            for s in candidates:
+                if s['diameter'] >= reqDia and s['length'] >= reqLen:
+                    suggestion = s
+                    break
+
+        else:  # Milling (unchanged)
+            reqW, reqD, reqH = width, depth, height
+            for s in candidates:
+                if s['width']  >= reqW and \
+                   s['depth']  >= reqD and \
+                   s['height'] >= reqH:
+                    suggestion = s
+                    break
+
+        # 7) Display recommendation
+        if suggestion:
+            if machineType == 'Turning':
+                msg = (f"Suggested Turning bar ({matName}):\n"
+                       f"Ø{suggestion['diameter']:.0f} mm × "
+                       f"{suggestion['length']:.0f} mm\n\n"
+                       f"(Includes {chuckMargin:.1f} mm chuck margin and "
+                       f"{faceAllowance:.1f} mm cleanup allowance)")
+            else:
+                msg = (f"Suggested Milling block ({matName}):\n"
+                       f"{suggestion['width']:.0f} × "
+                       f"{suggestion['depth']:.0f} × "
+                       f"{suggestion['height']:.0f} mm")
+        else:
+            msg = f"No suitable stock found for {machineType}/{key}."
+
+        ui.messageBox(msg, "Stock Recommendation")
+
+    except:
+        ui.messageBox('Error:\n' + traceback.format_exc(), "Error")
