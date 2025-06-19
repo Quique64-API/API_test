@@ -1,0 +1,67 @@
+import adsk.core, adsk.fusion, adsk.cam, traceback
+
+def run(context):
+    app = adsk.core.Application.get()
+    ui  = app.userInterface
+
+    try:
+        # 1) Ensure Manufacture & get CAM & Design
+        cam = adsk.cam.CAM.cast(app.activeProduct)
+        if not cam:
+            ui.messageBox('Please switch to Manufacture workspace.', 'Error')
+            return
+        doc = app.activeDocument
+        design = None
+        for i in range(doc.products.count):
+            prod = doc.products.item(i)
+            if prod.objectType == adsk.fusion.Design.classType():
+                design = adsk.fusion.Design.cast(prod)
+                break
+        if not design:
+            ui.messageBox('Fusion Design not found.', 'Error')
+            return
+
+        # 2) Get bodies
+        rootComp = design.rootComponent
+        bodies   = rootComp.bRepBodies
+        if bodies.count == 0:
+            ui.messageBox('No solid bodies in root component.', 'Error')
+            return
+
+        # 3) Ask machine type
+        machineInput, cancelled = ui.inputBox(
+            'Which machine type? Enter "Turning" or "Milling":',
+            'Select Machine'
+        )
+        if cancelled:
+            return
+        machineType = machineInput.strip().title()
+        if machineType not in ('Turning','Milling'):
+            ui.messageBox(f'Invalid choice "{machineType}".', 'Error')
+            return
+
+        # 4) Create SetupInput
+        setups = cam.setups
+        if machineType == 'Turning':
+            setupInput = setups.createInput(adsk.cam.OperationTypes.TurningOperation)
+        else:
+            setupInput = setups.createInput(adsk.cam.OperationTypes.MillingOperation)
+
+        # 5) Assign model geometry as a Python list of bodies
+        camOcc = cam.designRootOccurrence
+        modelBodies = [ camOcc.bRepBodies.item(i) for i in range(bodies.count) ]
+        setupInput.models = modelBodies
+
+        # 6) Optional WCS reposition
+        p = setupInput.parameters.itemByName('wcs_origin_mode')
+        if p: p.value.value = 'modelPoint'
+        p = setupInput.parameters.itemByName('wcs_origin_boxPoint')
+        if p: p.value.value = 'top center'
+
+        # 7) Add the setup
+        newSetup = setups.add(setupInput)
+        ui.messageBox(f'Created {machineType} setup "{newSetup.name}".',
+                      'CAM Setup Created')
+
+    except:
+        ui.messageBox('Failed:\n' + traceback.format_exc(), 'Error')
