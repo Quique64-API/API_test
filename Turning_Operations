@@ -1,0 +1,135 @@
+import adsk.core, adsk.fusion, adsk.cam, traceback
+
+def run(context):
+    ui = None
+    try:
+        app = adsk.core.Application.get()
+        ui = app.userInterface
+
+        # 1) Prompt for machine type (restrict to Turning)
+        machineInput, cancelled = ui.inputBox(
+            'Machine type for CAM setup?\nEnter "Turning":',
+            'Select Machine'
+        )
+        if cancelled:
+            return
+        machineType = machineInput.strip().title()
+        if machineType != 'Turning':
+            ui.messageBox('Only "Turning" mode is supported at this stage.', 'Error')
+            return
+
+        # 2) Prompt for turning allowances
+        chuckStr, cancelled = ui.inputBox(
+            'Extra length for chucking (mm) – required for Turning:',
+            'Chuck Margin'
+        )
+        if cancelled or not chuckStr.strip():
+            ui.messageBox('Chuck margin is required for Turning.', 'Error')
+            return
+        chuckMargin = float(chuckStr)
+
+        faceStr, cancelled = ui.inputBox(
+            'Extra allowance for facing/cleanup passes (mm). Leave blank for 0:',
+            'Facing Allowance'
+        )
+        faceAllowance = float(faceStr) if (not cancelled and faceStr.strip()) else 0.0
+
+        # 3) Access CAM workspace and Fusion design
+        cam = adsk.cam.CAM.cast(app.activeProduct)
+        if not cam:
+            ui.messageBox('Switch to the Manufacture workspace first.', 'Error')
+            return
+
+        doc = app.activeDocument
+        fusionDesign = None
+        for i in range(doc.products.count):
+            prod = doc.products.item(i)
+            if prod.objectType == adsk.fusion.Design.classType():
+                fusionDesign = adsk.fusion.Design.cast(prod)
+                break
+        if not fusionDesign:
+            ui.messageBox('Cannot find the Fusion Design.', 'Error')
+            return
+
+        rootComp = fusionDesign.rootComponent
+        bodies = rootComp.bRepBodies
+        if bodies.count == 0:
+            ui.messageBox('No solid bodies found.', 'Error')
+            return
+
+        # 4) Detect turning features: grooves and threads
+        features = rootComp.features
+        # Grooves are revolve-cut features
+        revolveFeats = features.revolveFeatures
+        from adsk.fusion import FeatureOperations
+        grooves = [rev for rev in revolveFeats if rev.operation == FeatureOperations.CutFeatureOperation]
+        threads = [t for t in features.threadFeatures]
+        ui.messageBox(f"Detected features in Turning mode:\nGrooves: {len(grooves)}\nThreads: {len(threads)}")
+
+        # 5) Create turning CAM setup
+        setups = cam.setups
+        setupInput = setups.createInput(adsk.cam.OperationTypes.TurningOperation)
+        camOcc = cam.designRootOccurrence
+        modelBodies = [camOcc.bRepBodies.item(i) for i in range(bodies.count)]
+        setupInput.models = modelBodies
+
+        # (Insert stock-selection logic here to configure setupInput.stockMode and parameters)
+        setup = setups.add(setupInput)
+        ops = setup.operations
+
+        # 6) Select turning-specific strategies
+        stratFace = next((s for s in ops.compatibleStrategies if 'Facing' in s.title), None)
+        stratRough = next((s for s in ops.compatibleStrategies if 'Rough' in s.title and 'Turn' in s.title), None)
+        stratFinish = next((s for s in ops.compatibleStrategies if 'Finish' in s.title and 'Turn' in s.title), None)
+        stratGroove = next((s for s in ops.compatibleStrategies if 'Groove' in s.title and 'Finish' not in s.title), None)
+        stratFinishGroove = next((s for s in ops.compatibleStrategies if 'Finish Groove' in s.title), None)
+        stratThread = next((s for s in ops.compatibleStrategies if 'Thread' in s.title), None)
+        stratPartOff = next((s for s in ops.compatibleStrategies if 'Part Off' in s.title or 'Parting' in s.title), None)
+
+        # 7) Automate turning operations sequence
+        # 7.1 Facing
+        if stratFace:
+            faceInput = ops.createInput(stratFace.name)
+            ops.add(faceInput)
+
+        # 7.2 Rough turning
+        if stratRough:
+            roughInput = ops.createInput(stratRough.name)
+            ops.add(roughInput)
+
+        # 7.3 Rough grooving
+        if stratGroove:
+            for feat in grooves:
+                gInput = ops.createInput(stratGroove.name)
+                gInput.feature = feat
+                ops.add(gInput)
+
+        # 7.4 Finish turning (includes chamfers/fillets)
+        if stratFinish:
+            finishInput = ops.createInput(stratFinish.name)
+            ops.add(finishInput)
+
+        # 7.5 Finish grooving (optional)
+        if stratFinishGroove:
+            for feat in grooves:
+                fgInput = ops.createInput(stratFinishGroove.name)
+                fgInput.feature = feat
+                ops.add(fgInput)
+
+        # 7.6 Threading
+        if stratThread:
+            for feat in threads:
+                tInput = ops.createInput(stratThread.name)
+                tInput.feature = feat
+                ops.add(tInput)
+
+        # 7.7 Part-off
+        if stratPartOff:
+            poInput = ops.createInput(stratPartOff.name)
+            ops.add(poInput)
+
+        ui.messageBox('Turning operations: face, rough, groove, finish, thread, part-off created.', 'CAM Operations')
+
+    except:
+        if ui:
+            ui.messageBox('Failed in Turning automation:\n{}'.format(traceback.format_exc()))
