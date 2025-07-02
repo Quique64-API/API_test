@@ -1,0 +1,65 @@
+import adsk.core, adsk.cam
+
+app = adsk.core.Application.get()
+ui  = app.userInterface
+
+# 1. Get the global CAMManager and ToolLibraries
+cam_mgr = adsk.cam.CAMManager.get()  # Get the CAMManager (static method) :contentReference[oaicite:14]{index=14}:contentReference[oaicite:15]{index=15}
+tool_libs = cam_mgr.libraryManager.toolLibraries  # ToolLibraries collection
+
+# 2. Define a helper to recursively collect libraries in a given folder URL
+def collect_libraries(folder_url):
+    libs = []
+    # Add all library files (assets) directly under this folder:
+    for lib_url in tool_libs.childAssetURLs(folder_url):  # get library file URLs
+        libs.append(lib_url)
+    # Recurse into subfolders:
+    for subfolder_url in tool_libs.childFolderURLs(folder_url):  # get subfolder URLs
+        libs += collect_libraries(subfolder_url)
+    return libs
+
+# 3. Collect libraries from both Local and Cloud locations
+all_lib_urls = []
+# Local libraries root
+local_root = tool_libs.urlByLocation(adsk.cam.LibraryLocations.LocalLibraryLocation)
+if local_root:
+    all_lib_urls += collect_libraries(local_root)
+# Cloud libraries root
+cloud_root = tool_libs.urlByLocation(adsk.cam.LibraryLocations.CloudLibraryLocation)
+if cloud_root:
+    all_lib_urls += collect_libraries(cloud_root)
+
+# 3.1 Fusion 360 sample library:
+fusion_root = tool_libs.urlByLocation(adsk.cam.LibraryLocations.Fusion360LibraryLocation)
+all_lib_urls += collect_libraries(fusion_root) if fusion_root else []
+
+
+# 4. Prepare a list of library names for display
+lib_names = [url.leafName for url in all_lib_urls]
+if not lib_names:
+    ui.messageBox("No tool libraries found in Local or Cloud locations.")
+    quit()
+
+# 5. Prompt the user to select one of the libraries (using an input dialog)
+list_text = "\n".join(f"{i+1}. {name}" for i, name in enumerate(lib_names))
+result = ui.inputBox(f"Select a Tool Library by number:\n{list_text}", "Choose Tool Library", "1")
+if result[1]:  # result is a tuple (inputValue, isCanceled) – if canceled, exit
+    quit()
+selected_index = int(result[0]) - 1  # convert selected number (string) to index
+if selected_index < 0 or selected_index >= len(lib_names):
+    ui.messageBox("Invalid selection.")
+    quit()
+
+selected_lib_url = all_lib_urls[selected_index]
+selected_lib_name = lib_names[selected_index]
+ui.messageBox(f"Chosen Tool Library: {selected_lib_name}")
+
+# 6. Retrieve the ToolLibrary object for the selected library and list its tools
+tool_library = tool_libs.toolLibraryAtURL(selected_lib_url)
+tool_list = [tool for tool in tool_library]  # iterate through all Tool objects in this library
+tool_info = "Tools in '{}':\n".format(selected_lib_name)
+for t in tool_list:
+    # Example: gather tool name and maybe description or diameter
+    desc = t.parameters.itemByName('tool_description').value.value
+    tool_info += f" - {desc}\n"
+ui.messageBox(tool_info)
