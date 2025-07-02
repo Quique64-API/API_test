@@ -5,32 +5,9 @@ def run(context):
     ui  = app.userInterface
 
     try:
-        # 1) Ensure Manufacture & get CAM & Design
-        cam = adsk.cam.CAM.cast(app.activeProduct)
-        if not cam:
-            ui.messageBox('Please switch to Manufacture workspace.', 'Error')
-            return
-        doc = app.activeDocument
-        design = None
-        for i in range(doc.products.count):
-            prod = doc.products.item(i)
-            if prod.objectType == adsk.fusion.Design.classType():
-                design = adsk.fusion.Design.cast(prod)
-                break
-        if not design:
-            ui.messageBox('Fusion Design not found.', 'Error')
-            return
-
-        # 2) Get bodies
-        rootComp = design.rootComponent
-        bodies   = rootComp.bRepBodies
-        if bodies.count == 0:
-            ui.messageBox('No solid bodies in root component.', 'Error')
-            return
-
-        # 3) Ask machine type
+        # 1) Machine type
         machineInput, cancelled = ui.inputBox(
-            'Which machine type? Enter "Turning" or "Milling":',
+            'Machine type for CAM setup?\nEnter "Turning" or "Milling":',
             'Select Machine'
         )
         if cancelled:
@@ -40,28 +17,130 @@ def run(context):
             ui.messageBox(f'Invalid choice "{machineType}".', 'Error')
             return
 
-        # 4) Create SetupInput
-        setups = cam.setups
+        # 2) Chuck & cleanup allowances (only for Turning)
+        chuckMargin, faceAllowance = 0.0, 0.0
         if machineType == 'Turning':
-            setupInput = setups.createInput(adsk.cam.OperationTypes.TurningOperation)
+            chuckStr, cancelled = ui.inputBox(
+                'Extra length for chucking (mm) – required for Turning:',
+                'Chuck Margin'
+            )
+            if cancelled or not chuckStr.strip():
+                ui.messageBox('Chuck margin is required for Turning.', 'Error')
+                return
+            chuckMargin = float(chuckStr)
+
+            faceStr, cancelled = ui.inputBox(
+                'Extra allowance for facing/cleanup passes (mm). Leave blank for 0:',
+                'Facing Allowance'
+            )
+            faceAllowance = float(faceStr) if faceStr.strip() else 0.0
+
+        # 3) Grab CAM & Design, compute extents + material
+        cam = adsk.cam.CAM.cast(app.activeProduct)
+        if not cam:
+            ui.messageBox('Switch to the Manufacture workspace first.', 'Error')
+            return
+
+        doc = app.activeDocument
+        design = adsk.fusion.Design.cast(doc.products.itemByProductType('DesignProductType'))
+
+        rootComp = design.rootComponent
+        bodies = rootComp.bRepBodies
+
+        # Compute bounding box
+        bb = bodies.item(0).boundingBox
+        xmin, ymin, zmin = bb.minPoint.x, bb.minPoint.y, bb.minPoint.z
+        xmax, ymax, zmax = bb.maxPoint.x, bb.maxPoint.y, bb.maxPoint.z
+
+        for body in bodies:
+            bb = body.boundingBox
+            xmin = min(xmin, bb.minPoint.x)
+            ymin = min(ymin, bb.minPoint.y)
+            zmin = min(zmin, bb.minPoint.z)
+            xmax = max(xmax, bb.maxPoint.x)
+            ymax = max(ymax, bb.maxPoint.y)
+            zmax = max(zmax, bb.maxPoint.z)
+
+        width, depth, height = (xmax-xmin)*10, (ymax-ymin)*10, (zmax-zmin)*10
+
+        # 4) Ask user to select stock type
+        stockChoice, cancelled = ui.inputBox(
+            'Stock selection:\n1. Custom Stock Size\n2. Commercial Stock Size\nEnter 1 or 2:',
+            'Stock Type'
+        )
+        if cancelled or stockChoice.strip() not in ('1','2'):
+            ui.messageBox('Invalid stock selection.', 'Error')
+            return
+
+        if stockChoice == '1':
+            # Custom Stock Size
+            if machineType == 'Turning':
+                diaStr, _ = ui.inputBox('Enter stock diameter (mm):', 'Custom Diameter')
+                lenStr, _ = ui.inputBox('Enter stock length (mm):', 'Custom Length')
+                suggestion = {'diameter': float(diaStr), 'length': float(lenStr)}
+            else:
+                wStr, _ = ui.inputBox('Enter stock width (mm):', 'Custom Width')
+                dStr, _ = ui.inputBox('Enter stock depth (mm):', 'Custom Depth')
+                hStr, _ = ui.inputBox('Enter stock height (mm):', 'Custom Height')
+                suggestion = {'width': float(wStr), 'depth': float(dStr), 'height': float(hStr)}
         else:
-            setupInput = setups.createInput(adsk.cam.OperationTypes.MillingOperation)
+            # Commercial Stock
+            stockDB = {
+                'Turning': [
+                    {'diameter': 25, 'length': 100},
+                    {'diameter': 30, 'length': 150},
+                    {'diameter': 40, 'length': 200}
+                ],
+                'Milling': [
+                    {'width':150,'depth':150,'height':50},
+                    {'width':200,'depth':200,'height':100}
+                ]
+            }
 
-        # 5) Assign model geometry as a Python list of bodies
+            candidates = stockDB[machineType]
+
+            if machineType == 'Turning':
+                reqDia = max(width, height) + faceAllowance
+                reqLen = depth + chuckMargin + faceAllowance
+                suggestion = next((s for s in candidates if s['diameter'] >= reqDia and s['length'] >= reqLen), None)
+            else:
+                suggestion = next((s for s in candidates if s['width'] >= width and s['depth'] >= depth and s['height'] >= height), None)
+
+            if not suggestion:
+                ui.messageBox(f'No suitable commercial stock found.', 'Error')
+                return
+
+        # 5) Create CAM Setup
+        setupInput = cam.setups.createInput(
+            adsk.cam.OperationTypes.TurningOperation if machineType=='Turning' else adsk.cam.OperationTypes.MillingOperation
+        )
+
         camOcc = cam.designRootOccurrence
-        modelBodies = [ camOcc.bRepBodies.item(i) for i in range(bodies.count) ]
-        setupInput.models = modelBodies
+        setupInput.models = [camOcc.bRepBodies.item(i) for i in range(bodies.count)]
 
-        # 6) Optional WCS reposition
-        p = setupInput.parameters.itemByName('wcs_origin_mode')
-        if p: p.value.value = 'modelPoint'
-        p = setupInput.parameters.itemByName('wcs_origin_boxPoint')
-        if p: p.value.value = 'top center'
+        setupInput.stockMode = adsk.cam.SetupStockModes.FixedCylinderStock if machineType=='Turning' else adsk.cam.SetupStockModes.FixedBoxStock
 
-        # 7) Add the setup
-        newSetup = setups.add(setupInput)
-        ui.messageBox(f'Created {machineType} setup "{newSetup.name}".',
-                      'CAM Setup Created')
+        # Set stock dimensions
+        for param in setupInput.parameters:
+            nm = param.name.lower()
+            try:
+                if machineType == 'Turning':
+                    if 'diameter' in nm:
+                        param.expression = f"{suggestion['diameter']} mm"
+                    elif 'length' in nm:
+                        param.expression = f"{suggestion['length']} mm"
+                else:
+                    if 'width' in nm:
+                        param.expression = f"{suggestion['width']} mm"
+                    elif 'depth' in nm:
+                        param.expression = f"{suggestion['depth']} mm"
+                    elif 'height' in nm:
+                        param.expression = f"{suggestion['height']} mm"
+            except:
+                pass
+
+        cam.setups.add(setupInput)
+        ui.messageBox(f'{machineType} setup created with stock: {suggestion}', 'CAM Setup Created')
 
     except:
-        ui.messageBox('Failed:\n' + traceback.format_exc(), 'Error')
+        ui.messageBox('Error:\n' + traceback.format_exc(), 'Error')
