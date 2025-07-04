@@ -1,0 +1,722 @@
+import adsk.core, adsk.fusion, adsk.cam, traceback
+
+def collect_libraries(tool_libs, folder_url):
+    """Recursively collect all library asset URLs under a given folder URL."""
+    urls = []
+    for asset_url in tool_libs.childAssetURLs(folder_url):
+        urls.append(asset_url)
+    for subfolder_url in tool_libs.childFolderURLs(folder_url):
+        urls += collect_libraries(tool_libs, subfolder_url)
+    return urls
+
+def is_circular_pocket(pocket):
+    """Heuristic to detect if a RecognizedPocket is actually a round hole."""
+    try:
+        boundaries = pocket.boundaries
+        if boundaries.count == 1:
+            curve_path = boundaries[0]
+            curves = [c for c in curve_path]
+            if len(curves) == 1:
+                geom = curves[0].geometry
+                return isinstance(geom, adsk.core.Circle3D)
+    except:
+        pass
+    return False
+
+def run(context):
+    ui = None
+    try:
+        # 1) Validate active design
+        app = adsk.core.Application.get()
+        ui  = app.userInterface
+        doc = app.activeDocument
+        if not doc:
+            ui.messageBox("No active Fusion document. Open a design first.")
+            return
+        designProd = doc.products.itemByProductType('DesignProductType')
+        design     = adsk.fusion.Design.cast(designProd)
+        if not design or design.rootComponent.bRepBodies.count == 0:
+            ui.messageBox("No solid body found. Please open a valid Fusion design.")
+            return
+
+        # 2) Select machining mode
+        modeResult = ui.inputBox(
+            "Choose Machining Mode: Enter 'Turning' or 'Milling'.",
+            "Select Machining Mode",
+            "Turning"
+        )
+        if modeResult[1]:
+            return
+        mode = modeResult[0].strip().lower()
+        if mode not in ("turning", "milling"):
+            ui.messageBox("Invalid mode. Please run again and enter 'Turning' or 'Milling'.")
+            return
+
+        # 3) Turning: get stock allowances
+        chuck_margin = 0.0
+        facing_allow = 0.0
+        if mode == "turning":
+            chuckRes = ui.inputBox(
+                "Enter chuck margin (stock held in chuck) in mm:",
+                "Chuck Margin",
+                "10"
+            )
+            if chuckRes[1]: return
+            faceRes = ui.inputBox(
+                "Enter facing allowance (front stock) in mm:",
+                "Facing Allowance",
+                "2"
+            )
+            if faceRes[1]: return
+            unitsMgr = design.unitsManager
+            chuck_margin = unitsMgr.evaluateExpression(chuckRes[0], "mm")
+            facing_allow = unitsMgr.evaluateExpression(faceRes[0], "mm")
+            chuck_margin = max(chuck_margin, 0.0)
+            facing_allow  = max(facing_allow, 0.0)
+
+        # 4) Collect tool libraries
+        camMgr    = adsk.cam.CAMManager.get()
+        libMgr    = camMgr.libraryManager
+        toolLibs  = libMgr.toolLibraries
+        allLibURLs = []
+
+        localRoot = toolLibs.urlByLocation(adsk.cam.LibraryLocations.LocalLibraryLocation)
+        if localRoot:
+            allLibURLs += collect_libraries(toolLibs, localRoot)
+        cloudRoot = toolLibs.urlByLocation(adsk.cam.LibraryLocations.CloudLibraryLocation)
+        if cloudRoot:
+            allLibURLs += collect_libraries(toolLibs, cloudRoot)
+        fusionRoot = toolLibs.urlByLocation(adsk.cam.LibraryLocations.Fusion360LibraryLocation)
+        if fusionRoot:
+            allLibURLs += collect_libraries(toolLibs, fusionRoot)
+
+        selectedLib = None
+        if allLibURLs:
+            namesList = "\n".join(f"{i+1}. {url.leafName}" for i, url in enumerate(allLibURLs))
+            selRes = ui.inputBox(
+                f"Select a Tool Library by number, or Cancel to skip:\n{namesList}",
+                "Tool Library Selection",
+                "1"
+            )
+            if not selRes[1]:
+                idx = int(selRes[0]) - 1
+                if 0 <= idx < len(allLibURLs):
+                    selectedLib = toolLibs.toolLibraryAtURL(allLibURLs[idx])
+
+        # 5) Load sample libraries
+        MILL_LIB_URL  = adsk.core.URL.create('systemlibraryroot://Samples/Milling Tools (Metric).json')
+        DRILL_LIB_URL = adsk.core.URL.create('systemlibraryroot://Samples/Hole Making Tools (Metric).json')
+        TURN_LIB_URL  = adsk.core.URL.create('systemlibraryroot://Samples/Turning Tools (Metric).json')
+        millingLib    = toolLibs.toolLibraryAtURL(MILL_LIB_URL)
+        drillingLib   = toolLibs.toolLibraryAtURL(DRILL_LIB_URL)
+        turningLib    = toolLibs.toolLibraryAtURL(TURN_LIB_URL)
+
+        # 6) Activate Manufacture workspace & CAM
+        camWS = ui.workspaces.itemById('CAMEnvironment')
+        if camWS:
+            camWS.activate()
+        camProd = adsk.cam.CAM.cast(doc.products.itemByProductType("CAMProductType"))
+        if not camProd:
+            camProd = adsk.cam.CAM.cast(app.activeProduct)
+        setups  = camProd.setups
+
+        # Common references
+        rootComp   = design.rootComponent
+        targetBody = rootComp.bRepBodies.item(0)
+
+        if mode == "turning":
+            # Turning setup
+            setupIn      = setups.createInput(adsk.cam.OperationTypes.TurningOperation)
+            setupIn.models = [targetBody]
+            turningSetup = setups.add(setupIn)
+            turningSetup.name      = "Turning Setup"
+            turningSetup.stockMode = adsk.cam.SetupStockModes.RelativeCylinderStock
+            # Stock allowances
+            turningSetup.parameters.itemByName('job_stockOffsetFront').expression = f"{facing_allow:.3f} mm"
+            turningSetup.parameters.itemByName('job_stockOffsetBack').expression  = f"{chuck_margin:.3f} mm"
+            diamParam = turningSetup.parameters.itemByName('job_stockOffsetDiameter')
+            if diamParam:
+                diamParam.expression = "3 mm"
+            # WCS origin
+            try:
+                om = turningSetup.parameters.itemByName('wcs_origin_mode')
+                om.value = adsk.cam.ChoiceParameterValue.cast(om.value)
+                om.value.value = 'stockPoint'
+                op = turningSetup.parameters.itemByName('wcs_origin_stockPoint')
+                op.value = adsk.cam.ChoiceParameterValue.cast(op.value)
+                op.value.value = 'front'
+            except: pass
+
+            # Feature recognition
+            threadFaces = []
+            for tf in rootComp.features.threadFeatures:
+                face = tf.threadedFace
+                if face and face.geometry.surfaceType == adsk.core.SurfaceTypes.CylinderSurfaceType:
+                    threadFaces.append(face)
+
+            bb        = targetBody.boundingBox
+            axisLens  = [
+                bb.maxPoint.x - bb.minPoint.x,
+                bb.maxPoint.y - bb.minPoint.y,
+                bb.maxPoint.z - bb.minPoint.z
+            ]
+            lengthIdx = axisLens.index(max(axisLens))
+            axisDir   = adsk.core.Vector3D.create(
+                1 if lengthIdx==0 else 0,
+                1 if lengthIdx==1 else 0,
+                1 if lengthIdx==2 else 0
+            )
+            axisDir.normalize()
+            maxRad = 0.0
+            for f in targetBody.faces:
+                geom = f.geometry
+                if isinstance(geom, adsk.core.Cylinder) and geom.axis.angleTo(axisDir) < 1e-3:
+                    maxRad = max(maxRad, geom.radius)
+            grooveFaces = []
+            for f in targetBody.faces:
+                geom = f.geometry
+                if isinstance(geom, adsk.core.Cylinder) and geom.axis.angleTo(axisDir) < 1e-3:
+                    if geom.radius < maxRad - 1e-3:
+                        fbb = f.boundingBox
+                        length = (
+                            (fbb.maxPoint.x - fbb.minPoint.x) if lengthIdx==0
+                            else (fbb.maxPoint.y - fbb.minPoint.y) if lengthIdx==1
+                            else (fbb.maxPoint.z - fbb.minPoint.z)
+                        )
+                        if length < 0.1*max(axisLens) or length < 5.0:
+                            grooveFaces.append(f)
+            grooveFaces = list({f.tempId: f for f in grooveFaces}.values())
+
+            # Tool selection
+            tools = {k: None for k in ("face","rough","finish","groove","part","thread")}
+            sources = [selectedLib, turningLib] if selectedLib else [turningLib]
+            for lib in sources:
+                if not lib: continue
+                for t in lib:
+                    # Use displayName since `name` may not exist
+                    tool_name = getattr(t, 'displayName', '').lower()
+                    if "face" in tool_name   and not tools["face"]:
+                        tools["face"] = t
+                    if ("rough" in tool_name or "roughing" in tool_name) and not tools["rough"]:
+                        tools["rough"] = t
+                    if ("finish" in tool_name or "finishing" in tool_name) and not tools["finish"]:
+                        tools["finish"] = t
+                    if ("groove" in tool_name or "grooving" in tool_name) and not tools["groove"]:
+                        tools["groove"] = t
+                    if ("part" in tool_name or "cutoff" in tool_name or "parting" in tool_name) and not tools["part"]:
+                        tools["part"] = t
+                    if ("thread" in tool_name or "threading" in tool_name) and not tools["thread"]:
+                        tools["thread"] = t
+                if all(tools.values()):
+                    break
+            # Fallback among themselves
+            tools["face"]   = tools["face"]   or tools["rough"]
+            tools["rough"]  = tools["rough"]  or tools["face"]
+            tools["finish"] = tools["finish"] or tools["rough"]
+            tools["groove"] = tools["groove"] or tools["part"]
+            tools["part"]   = tools["part"]   or tools["groove"]
+            # Final fallback: pick first tool from primary library
+            primaryLib = selectedLib or turningLib
+            if primaryLib and primaryLib.count > 0:
+                firstTool = primaryLib.item(0)
+                for key in tools:
+                    if not tools[key]:
+                        tools[key] = firstTool
+
+        if mode == "turning":
+            # Turning setup
+            setupIn      = setups.createInput(adsk.cam.OperationTypes.TurningOperation)
+            setupIn.models = [targetBody]
+            turningSetup = setups.add(setupIn)
+            turningSetup.name      = "Turning Setup"
+            turningSetup.stockMode = adsk.cam.SetupStockModes.RelativeCylinderStock
+            # Stock allowances
+            turningSetup.parameters.itemByName('job_stockOffsetFront').expression = f"{facing_allow:.3f} mm"
+            turningSetup.parameters.itemByName('job_stockOffsetBack').expression  = f"{chuck_margin:.3f} mm"
+            diamParam = turningSetup.parameters.itemByName('job_stockOffsetDiameter')
+            if diamParam:
+                diamParam.expression = "3 mm"
+            # WCS origin
+            try:
+                om = turningSetup.parameters.itemByName('wcs_origin_mode')
+                om.value = adsk.cam.ChoiceParameterValue.cast(om.value)
+                om.value.value = 'stockPoint'
+                op = turningSetup.parameters.itemByName('wcs_origin_stockPoint')
+                op.value = adsk.cam.ChoiceParameterValue.cast(op.value)
+                op.value.value = 'front'
+            except:
+                pass
+
+            # Feature recognition
+            threadFaces = []
+            for tf in rootComp.features.threadFeatures:
+                face = tf.threadedFace
+                if face and face.geometry.surfaceType == adsk.core.SurfaceTypes.CylinderSurfaceType:
+                    threadFaces.append(face)
+
+            bb        = targetBody.boundingBox
+            axisLens  = [
+                bb.maxPoint.x - bb.minPoint.x,
+                bb.maxPoint.y - bb.minPoint.y,
+                bb.maxPoint.z - bb.minPoint.z
+            ]
+            lengthIdx = axisLens.index(max(axisLens))
+            axisDir   = adsk.core.Vector3D.create(
+                1 if lengthIdx==0 else 0,
+                1 if lengthIdx==1 else 0,
+                1 if lengthIdx==2 else 0
+            )
+            axisDir.normalize()
+
+            maxRad = 0.0
+            for f in targetBody.faces:
+                geom = f.geometry
+                if isinstance(geom, adsk.core.Cylinder) and geom.axis.angleTo(axisDir) < 1e-3:
+                    maxRad = max(maxRad, geom.radius)
+
+            grooveFaces = []
+            for f in targetBody.faces:
+                geom = f.geometry
+                if isinstance(geom, adsk.core.Cylinder) and geom.axis.angleTo(axisDir) < 1e-3:
+                    if geom.radius < maxRad - 1e-3:
+                        fbb = f.boundingBox
+                        length = (
+                            (fbb.maxPoint.x - fbb.minPoint.x) if lengthIdx==0
+                            else (fbb.maxPoint.y - fbb.minPoint.y) if lengthIdx==1
+                            else (fbb.maxPoint.z - fbb.minPoint.z)
+                        )
+                        if length < 0.1 * max(axisLens) or length < 5.0:
+                            grooveFaces.append(f)
+            grooveFaces = list({f.tempId: f for f in grooveFaces}.values())
+
+            # Tool selection
+            tools = {k: None for k in ("face","rough","finish","groove","part","thread")}
+            sources = [selectedLib, turningLib] if selectedLib else [turningLib]
+            for lib in sources:
+                if not lib:
+                    continue
+                for t in lib:
+                    tool_name = getattr(t, 'displayName', '').lower()
+                    if "face" in tool_name and not tools["face"]:
+                        tools["face"] = t
+                    if ("rough" in tool_name or "roughing" in tool_name) and not tools["rough"]:
+                        tools["rough"] = t
+                    if ("finish" in tool_name or "finishing" in tool_name) and not tools["finish"]:
+                        tools["finish"] = t
+                    if ("groove" in tool_name or "grooving" in tool_name) and not tools["groove"]:
+                        tools["groove"] = t
+                    if ("part" in tool_name or "cutoff" in tool_name or "parting" in tool_name) and not tools["part"]:
+                        tools["part"] = t
+                    if ("thread" in tool_name or "threading" in tool_name) and not tools["thread"]:
+                        tools["thread"] = t
+                if all(tools.values()):
+                    break
+            # Fallback among themselves
+            tools["face"]   = tools["face"]   or tools["rough"]
+            tools["rough"]  = tools["rough"]  or tools["face"]
+            tools["finish"] = tools["finish"] or tools["rough"]
+            tools["groove"] = tools["groove"] or tools["part"]
+            tools["part"]   = tools["part"]   or tools["groove"]
+            # Final fallback
+            primaryLib = selectedLib or turningLib
+            if primaryLib and primaryLib.count > 0:
+                firstTool = primaryLib.item(0)
+                for key in tools:
+                    if not tools[key]:
+                        tools[key] = firstTool
+
+            # Create turning operations
+            ops = turningSetup.operations
+            stratNames    = [s.name for s in ops.compatibleStrategies]
+            faceStrat     = next((s for s in stratNames if 'face'    in s.lower()), stratNames[0])
+            profileStrat  = next((s for s in stratNames if 'profile' in s.lower()), stratNames[0])
+            grooveStrat   = next((s for s in stratNames if 'groove'  in s.lower()), None)
+            threadStrat   = next((s for s in stratNames if 'thread'  in s.lower()), None)
+            partStrat     = next((s for s in stratNames if 'part'    in s.lower()), None)
+
+            # 1) Facing
+            if facing_allow > 1e-3:
+                fi = ops.createInput(faceStrat)
+                fi.tool        = tools["face"]
+                fi.displayName = "Facing"
+                ops.add(fi)
+
+            # 2) Rough Turning (Profile)
+            pr = ops.createInput(profileStrat)
+            pr.tool        = tools["rough"]
+            pr.displayName = "Rough Turning"
+            pm = pr.parameters.itemByName('turningMode')
+            if pm:
+                try: pm.value.value = 'roughing'
+                except: pass
+            sl = pr.parameters.itemByName('stockToLeave')
+            if sl:
+                try: sl.value.value = True
+                except: pass
+            rad = pr.parameters.itemByName('radialStockToLeave')
+            if rad:
+                try: rad.expression = '0.2 mm'
+                except: pass
+            ax = pr.parameters.itemByName('axialStockToLeave')
+            if ax:
+                try: ax.expression  = '0.2 mm'
+                except: pass
+            ops.add(pr)
+
+            # 3) Rough Grooving
+            if grooveFaces and grooveStrat:
+                gfFolder = turningSetup.folders.addFolder("Rough Grooving")
+                for i, gf in enumerate(grooveFaces):
+                    gi = ops.createInput(grooveStrat)
+                    gi.tool        = tools["groove"]
+                    gi.displayName = f"Groove Rough {i+1}"
+                    gp = gi.parameters.itemByName('grooveFaces')
+                    if gp:
+                        try: gp.value = [gf]
+                        except: pass
+                    else:
+                        f2 = gi.parameters.itemByName('faces')
+                        if f2:
+                            try: f2.value = [gf]
+                            except: pass
+                    gfFolder.operations.add(gi)
+
+            # 4) Finish Turning (Profile)
+            pf = ops.createInput(profileStrat)
+            pf.tool        = tools["finish"]
+            pf.displayName = "Finish Turning"
+            fm = pf.parameters.itemByName('turningMode')
+            if fm:
+                try: fm.value.value = 'finishing'
+                except: pass
+            radF = pf.parameters.itemByName('radialStockToLeave')
+            if radF:
+                try: radF.expression = '0 mm'
+                except: pass
+            axF = pf.parameters.itemByName('axialStockToLeave')
+            if axF:
+                try: axF.expression  = '0 mm'
+                except: pass
+            ops.add(pf)
+
+            # 5) Finish Grooving
+            if grooveFaces and grooveStrat:
+                fgFolder = turningSetup.folders.addFolder("Finish Grooving")
+                for i, gf in enumerate(grooveFaces):
+                    fgi = ops.createInput(grooveStrat)
+                    fgi.tool        = tools["groove"]
+                    fgi.displayName = f"Finish Groove {i+1}"
+                    st = fgi.parameters.itemByName('stockToLeave')
+                    if st:
+                        try: st.value.value = False
+                        except: pass
+                    gp2 = fgi.parameters.itemByName('grooveFaces')
+                    if gp2:
+                        try: gp2.value = [gf]
+                        except: pass
+                    else:
+                        f2 = fgi.parameters.itemByName('faces')
+                        if f2:
+                            try: f2.value = [gf]
+                            except: pass
+                    fgFolder.operations.add(fgi)
+
+            # 6) Threading
+            if threadFaces and threadStrat:
+                for i, tf in enumerate(threadFaces):
+                    ti = ops.createInput(threadStrat)
+                    ti.tool        = tools["thread"]
+                    ti.displayName = f"Thread {i+1}"
+                    tpf = ti.parameters.itemByName('threadFaces')
+                    if tpf:
+                        try: tpf.value = [tf]
+                        except: pass
+                    else:
+                        f2 = ti.parameters.itemByName('faces')
+                        if f2:
+                            try: f2.value = [tf]
+                            except: pass
+                    for feat in rootComp.features.threadFeatures:
+                        if feat.threadedFace == tf and feat.threadInfo:
+                            pitch = getattr(feat.threadInfo, "pitch", None)
+                            if pitch:
+                                pp = ti.parameters.itemByName('threadPitch')
+                                if pp:
+                                    try: pp.expression = f"{pitch:.3f} mm"
+                                    except: pass
+                    ops.add(ti)
+
+            # 7) Part-Off
+            if partStrat:
+                partOp = ops.createInput(partStrat)
+                partOp.tool        = tools["part"]
+                partOp.displayName = "Part-Off"
+                bf = None
+                try:
+                    cands = []
+                    for f in targetBody.faces:
+                        if f.geometry.surfaceType == adsk.core.SurfaceTypes.PlaneSurfaceType:
+                            n = f.geometry.normal.copy(); n.normalize()
+                            if abs(n.dotProduct(axisDir) + 1.0) < 1e-2:
+                                cands.append(f)
+                    if cands:
+                        bf = cands[0]
+                    if bf:
+                        fp = partOp.parameters.itemByName('faces')
+                        if fp:
+                            try: fp.value = [bf]
+                            except: pass
+                except: pass
+                ops.add(partOp)
+
+            # 8) Generate toolpaths
+            camProd.generateAllToolpaths(False)
+            ui.messageBox("Turning setup and toolpaths created successfully.")
+
+        else:
+            # Milling setup
+            msIn       = setups.createInput(adsk.cam.OperationTypes.MillingOperation)
+            msIn.models = [targetBody]
+            millingSetup = setups.add(msIn)
+            millingSetup.name      = "Milling Setup"
+            millingSetup.stockMode = adsk.cam.SetupStockModes.RelativeBoxStock
+            millingSetup.parameters.itemByName('job_stockOffsetMode').expression  = "'simple'"
+            millingSetup.parameters.itemByName('job_stockOffsetSides').expression = '3 mm'
+            millingSetup.parameters.itemByName('job_stockOffsetTop').expression   = '3 mm'
+            try:
+                millingSetup.parameters.itemByName('job_stockOffsetBottom').expression = '0 mm'
+            except: pass
+            try:
+                om = millingSetup.parameters.itemByName('wcs_origin_mode')
+                om.value = adsk.cam.ChoiceParameterValue.cast(om.value)
+                om.value.value = 'modelPoint'
+                op = millingSetup.parameters.itemByName('wcs_origin_boxPoint')
+                op.value = adsk.cam.ChoiceParameterValue.cast(op.value)
+                op.value.value = 'top center'
+            except: pass
+
+            # Milling tool selection
+            mtools   = {k: None for k in ("faceMill","roughMill","smallMill","chamferTool")}
+            mSources = [selectedLib, millingLib, drillingLib] if selectedLib else [millingLib, drillingLib]
+            for lib in mSources:
+                if not lib: continue
+                for t in lib:
+                    tool_name = getattr(t, 'displayName', '').lower()
+                    ttype      = ""
+                    tp         = t.parameters.itemByName("tool_type")
+                    if tp:
+                        try:
+                            ttype = adsk.core.StringValueCommandInput.cast(tp.value).value.lower()
+                        except: pass
+                    if ("face mill" in tool_name or "face mill" in ttype) and not mtools["faceMill"]:
+                        mtools["faceMill"] = t
+                    if ("flat end mill" in ttype or "bull nose end mill" in ttype or "endmill" in tool_name):
+                        dp   = t.parameters.itemByName("tool_diameter")
+                        diam = 0.0
+                        if dp:
+                            diam = adsk.core.FloatParameterValue.cast(dp.value).value
+                        if not mtools["roughMill"] and 6.0 <= diam <= 12.0:
+                            mtools["roughMill"] = t
+                        if not mtools["smallMill"] and 0.0 < diam < 6.0:
+                            mtools["smallMill"] = t
+                    if ("spot drill" in tool_name or "countersink" in tool_name or "chamfer" in tool_name) and not mtools["chamferTool"]:
+                        mtools["chamferTool"] = t
+                if mtools["faceMill"] and mtools["roughMill"] and mtools["chamferTool"]:
+                    break
+            # Fallback among themselves
+            mtools["faceMill"]  = mtools["faceMill"]  or mtools["roughMill"] or mtools["smallMill"]
+            mtools["roughMill"] = mtools["roughMill"] or mtools["faceMill"]
+            mtools["smallMill"] = mtools["smallMill"] or mtools["roughMill"]
+            # Final fallback
+            primaryMLib = selectedLib or millingLib or drillingLib
+            if primaryMLib and primaryMLib.count > 0:
+                firstMTool = primaryMLib.item(0)
+                for key in mtools:
+                    if not mtools[key]:
+                        mtools[key] = firstMTool
+
+            # Recognize features
+            holeGroups       = adsk.cam.RecognizedHoleGroup.recognizeHoleGroups([targetBody])
+            recognizedPockets = adsk.cam.RecognizedPocket.recognizePockets(
+                targetBody, adsk.core.Vector3D.create(0, 0, -1)
+            )
+
+            # Milling operations
+            mops = millingSetup.operations
+            fOp  = mops.createInput('face')
+            fOp.tool         = mtools["faceMill"]
+            fOp.displayName  = "Facing"
+            mops.add(fOp)
+
+            pocketOps = []
+            for pocket in recognizedPockets:
+                if is_circular_pocket(pocket):
+                    continue
+                aOp = mops.createInput('adaptive')
+                aOp.tool        = mtools["roughMill"]
+                aOp.displayName = "Adaptive Clearing - Pocket"
+                aOp.parameters.itemByName('tolerance').expression        = '0.1 mm'
+                aOp.parameters.itemByName('optimalLoad').expression      = '0.4 * tool_diameter'
+                aOp.parameters.itemByName('stockToLeave').value.value    = True
+                aOp.parameters.itemByName('radialStockToLeave').expression = '0.2 mm'
+                aOp.parameters.itemByName('axialStockToLeave').expression  = '0.2 mm'
+                try:
+                    bParam = aOp.parameters.itemByName('boundaries')
+                    if bParam and pocket.boundaries.count > 0:
+                        cs = adsk.cam.CurveSelections.create()
+                        for bnd in pocket.boundaries:
+                            cs.add(bnd)
+                        bParam.value = cs
+                except: pass
+                mops.add(aOp)
+                pocketOps.append(aOp)
+
+            extOp = mops.createInput('adaptive')
+            extOp.tool        = mtools["roughMill"]
+            extOp.displayName = "Adaptive Clearing - Exterior"
+            extOp.parameters.itemByName('tolerance').expression        = '0.2 mm'
+            extOp.parameters.itemByName('stockToLeave').value.value    = True
+            extOp.parameters.itemByName('radialStockToLeave').expression = '0.3 mm'
+            extOp.parameters.itemByName('axialStockToLeave').expression  = '0 mm'
+            try:
+                silParam = extOp.parameters.itemByName('silhouetteBoundary')
+                if silParam:
+                    silVal = adsk.cam.SilhouetteParameterValue.cast(silParam.value)
+                    silVal.setBoundingBox(True)
+            except: pass
+            mops.add(extOp)
+
+            for po in pocketOps:
+                pfOp = mops.createInput('pocket2d')
+                pfOp.tool        = mtools["roughMill"]
+                pfOp.displayName = "Pocket Finish"
+                pfOp.parameters.itemByName('tolerance').expression       = '0.05 mm'
+                pfOp.parameters.itemByName('stockToLeave').value.value   = False
+                try:
+                    geomParam  = pfOp.parameters.itemByName('contours')
+                    roughParam = po.parameters.itemByName('boundaries')
+                    if geomParam and roughParam:
+                        geomParam.value = roughParam.value
+                except: pass
+                mops.add(pfOp)
+
+            if holeGroups.count > 0:
+                holeFolder = millingSetup.folders.add("Hole Machining")
+                for i in range(holeGroups.count):
+                    hg = holeGroups.item(i)
+                    if hg.count == 0: continue
+                    sampleHole = hg.item(0)
+                    holeDia    = sampleHole.diameter
+                    selDrill   = None
+                    bestDiff   = float('inf')
+                    for dlib in (selectedLib, drillingLib) if selectedLib else (drillingLib,):
+                        if not dlib: continue
+                        for t in dlib:
+                            dp = t.parameters.itemByName("tool_diameter")
+                            if dp:
+                                dval = adsk.core.FloatParameterValue.cast(dp.value).value
+                                diff = abs(dval - holeDia)
+                                if diff < bestDiff:
+                                    bestDiff = diff
+                                    selDrill = t
+                                    if diff < 1e-3:
+                                        break
+                    if not selDrill and drillingLib.count > 0:
+                        selDrill = drillingLib.item(0)
+
+                    tapped = False
+                    for tf in rootComp.features.threadFeatures:
+                        if tf.threadedFace in sampleHole.faces:
+                            tapped = True
+                            break
+
+                    drillOp = holeFolder.operations.add(mops.createInput('drill'))
+                    drillOp.tool        = selDrill
+                    drillOp.displayName = f"Drill Ø{holeDia*10:.2f} mm"
+                    holeFaces = []
+                    for j in range(hg.count):
+                        hole = hg.item(j)
+                        seg  = hole.segment(hole.segmentCount-1)
+                        holeFaces.extend(seg.faces)
+                    try:
+                        drillOp.parameters.itemByName('holeFaces').value = holeFaces
+                    except: pass
+                    drillOp.parameters.itemByName('drillTipThroughBottom').expression   = 'true'
+                    drillOp.parameters.itemByName('breakThroughDepth').expression       = '1 mm'
+
+                    if tapped:
+                        tapTool = None
+                        for t in (selectedLib, drillingLib) if selectedLib else (drillingLib,):
+                            if not t: continue
+                            for tl in t:
+                                if "tap" in getattr(tl, "displayName", "").lower():
+                                    tapTool = tl
+                                    break
+                            if tapTool: break
+                        if tapTool:
+                            tapOp = holeFolder.operations.add(mops.createInput('drill'))
+                            tapOp.tool        = tapTool
+                            tapOp.displayName = f"Tapping Ø{holeDia*10:.2f} mm"
+                            try:
+                                tapOp.parameters.itemByName('holeFaces').value = holeFaces
+                            except: pass
+                            try:
+                                hm = tapOp.parameters.itemByName('holeMode')
+                                hm.value = adsk.cam.ChoiceParameterValue.cast(hm.value)
+                                hm.value.value = 'Tapping'
+                            except: pass
+                        else:
+                            ui.messageBox(f"No tap tool for Ø{holeDia*10:.2f} mm; only drilled.")
+
+                    if sampleHole.segmentCount > 1 and mtools["chamferTool"]:
+                        chamOp = holeFolder.operations.add(mops.createInput('chamfer2d'))
+                        chamOp.tool        = mtools["chamferTool"]
+                        chamOp.displayName = f"Chamfer Ø{holeDia*10:.2f} mm"
+                        topEdges = []
+                        for j in range(hg.count):
+                            hole = hg.item(j)
+                            seg0 = hole.segment(0)
+                            if seg0.holeSegmentType == adsk.cam.HoleSegmentType.HoleSegmentTypeCone:
+                                for f in seg0.faces:
+                                    for e in f.edges:
+                                        if e.curve.geometryType == adsk.core.Curve3DTypes.Circle3DCurveType:
+                                            topEdges.append(e)
+                                            break
+                        if topEdges:
+                            chains = adsk.cam.CurveSelections.create()
+                            for e in topEdges:
+                                chain = chains.createNewChainSelection()
+                                chain.inputGeometry = [e]
+                                chain.isReverted = False
+                            chamOp.parameters.itemByName('contours').value = chains
+
+            contourOp = mops.createInput('contour2d')
+            contourOp.tool        = mtools["roughMill"]
+            contourOp.displayName = "Outer Contour"
+            contourOp.parameters.itemByName('tolerance').expression     = '0.05 mm'
+            contourOp.parameters.itemByName('stockToLeave').value.value = False
+            try:
+                edges = []
+                for f in targetBody.faces:
+                    if f.geometry.surfaceType == adsk.core.SurfaceTypes.PlaneSurfaceType:
+                        n = f.geometry.normal.copy(); n.normalize()
+                        if n.z < -0.99:
+                            for e in f.edges:
+                                if not e.isDegenerate:
+                                    edges.append(e)
+                edges = list({e.tempId: e for e in edges}.values())
+                chains = adsk.cam.CurveSelections.create()
+                for e in edges:
+                    c = chains.createNewChainSelection()
+                    c.inputGeometry = [e]
+                    c.isReverted = False
+                contourOp.parameters.itemByName('contours').value = chains
+            except: pass
+            mops.add(contourOp)
+
+            camProd.generateAllToolpaths(False)
+            ui.messageBox("Milling setup and toolpaths created successfully.")
+
+    except Exception:
+        if ui:
+            ui.messageBox('Failed:\n{}'.format(traceback.format_exc()))
