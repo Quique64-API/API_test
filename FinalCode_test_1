@@ -399,15 +399,16 @@ def run(context):
                             pass
                 ops.add(roughInput)
 
-            # 3) Rough Grooving – one operation per groove face (no duplicates)
+            # 3) Rough Grooving – single operation for all grooves
             if grooveFaces and grooveStrat:
                 rgFolder = turningSetup.folders.addFolder("Rough Grooving")
-                for i, gf in enumerate(grooveFaces):
-                    grooveInput = ops.createInput(grooveStrat)
-                    grooveInput.tool        = tools["groove"]
-                    grooveInput.displayName = f"Groove Rough {i+1}"
-                    # Select groove geometry (pick a representative edge of the groove)
-                    selected_edge = None
+                grooveInput = ops.createInput(grooveStrat)
+                grooveInput.tool        = tools["groove"]
+                grooveInput.displayName = "Rough Grooving"
+                
+                # Collect all groove edges for a single operation
+                all_groove_edges = []
+                for gf in grooveFaces:
                     try:
                         front_edge = None
                         for edge in gf.edges:
@@ -428,47 +429,51 @@ def run(context):
                         if not front_edge and gf.edges.count > 0:
                             front_edge = gf.edges.item(0)
                         if front_edge:
-                            selected_edge = [front_edge]
+                            all_groove_edges.append(front_edge)
                     except:
                         pass
+                
+                # Set groove positions for all grooves in one operation
+                if all_groove_edges:
                     gp = grooveInput.parameters.itemByName('groovePositions')
-                    if gp and selected_edge:
+                    if gp:
                         try:
-                            gp.value = selected_edge
+                            gp.value = all_groove_edges
                         except:
                             pass
                     else:
                         alt = grooveInput.parameters.itemByName('faces')
-                        if alt and selected_edge:
+                        if alt:
                             try:
-                                alt.value = selected_edge
+                                alt.value = all_groove_edges
                             except:
                                 pass
-                    # Spindle speed
-                    sp = grooveInput.parameters.itemByName('spindleSpeed')
-                    if sp:
+                
+                # Spindle speed
+                sp = grooveInput.parameters.itemByName('spindleSpeed')
+                if sp:
+                    try:
+                        sp.expression = f"{rough_rpm:.0f} rpm"
+                    except:
+                        pass
+                # Cutting feed (per revolution)
+                for fn in ('cuttingFeedrate', 'cuttingFeedRate', 'feedPerRev', 'cuttingFeedPerRev', 'feedrate', 'feedRate'):
+                    p = grooveInput.parameters.itemByName(fn)
+                    if p:
                         try:
-                            sp.expression = f"{rough_rpm:.0f} rpm"
+                            p.expression = f"{rough_feed:.3f} mm/rev"
                         except:
                             pass
-                    # Cutting feed (per revolution)
-                    for fn in ('cuttingFeedrate', 'cuttingFeedRate', 'feedPerRev', 'cuttingFeedPerRev', 'feedrate', 'feedRate'):
-                        p = grooveInput.parameters.itemByName(fn)
-                        if p:
-                            try:
-                                p.expression = f"{rough_feed:.3f} mm/rev"
-                            except:
-                                pass
-                    # Lead-in / Lead-out feeds
-                    for ln in ('leadInFeedrate', 'leadInFeedRate', 'leadInFeedPerRev',
-                               'leadOutFeedrate', 'leadOutFeedRate', 'leadOutFeedPerRev'):
-                        p = grooveInput.parameters.itemByName(ln)
-                        if p:
-                            try:
-                                p.expression = f"{rough_feed:.3f} mm/rev"
-                            except:
-                                pass
-                    rgFolder.operations.add(grooveInput)
+                # Lead-in / Lead-out feeds
+                for ln in ('leadInFeedrate', 'leadInFeedRate', 'leadInFeedPerRev',
+                           'leadOutFeedrate', 'leadOutFeedRate', 'leadOutFeedPerRev'):
+                    p = grooveInput.parameters.itemByName(ln)
+                    if p:
+                        try:
+                            p.expression = f"{rough_feed:.3f} mm/rev"
+                        except:
+                            pass
+                rgFolder.operations.add(grooveInput)
 
             # 4) Finish Turning (Profile Finishing)
             if profileStrat:
@@ -491,22 +496,24 @@ def run(context):
                             pass
                 ops.add(finishInput)
 
-            # 5) Finish Grooving – one operation per groove face
+            # 5) Finish Grooving – single operation for all grooves
             if grooveFaces and grooveStrat:
                 fgFolder = turningSetup.folders.addFolder("Finish Grooving")
-                for i, gf in enumerate(grooveFaces):
-                    finishInput = ops.createInput(grooveStrat)
-                    finishInput.tool        = tools["groove"]
-                    finishInput.displayName = f"Finish Groove {i+1}"
-                    # Ensure no stock to leave in finishing
-                    st = finishInput.parameters.itemByName('stockToLeave')
-                    if st:
-                        try:
-                            st.value.value = False
-                        except:
-                            pass
-                    # Select groove geometry (edge) for finishing op
-                    selected_edge = None
+                finishInput = ops.createInput(grooveStrat)
+                finishInput.tool        = tools["groove"]
+                finishInput.displayName = "Finish Grooving"
+                
+                # Ensure no stock to leave in finishing
+                st = finishInput.parameters.itemByName('stockToLeave')
+                if st:
+                    try:
+                        st.value.value = False
+                    except:
+                        pass
+                
+                # Collect all groove edges for a single finish operation
+                all_finish_groove_edges = []
+                for gf in grooveFaces:
                     try:
                         front_edge = None
                         for edge in gf.edges:
@@ -525,47 +532,51 @@ def run(context):
                         if not front_edge and gf.edges.count > 0:
                             front_edge = gf.edges.item(0)
                         if front_edge:
-                            selected_edge = [front_edge]
+                            all_finish_groove_edges.append(front_edge)
                     except:
                         pass
+                
+                # Set groove positions for all grooves in one finish operation
+                if all_finish_groove_edges:
                     gp = finishInput.parameters.itemByName('groovePositions')
-                    if gp and selected_edge:
+                    if gp:
                         try:
-                            gp.value = selected_edge
+                            gp.value = all_finish_groove_edges
                         except:
                             pass
                     else:
                         alt = finishInput.parameters.itemByName('faces')
-                        if alt and selected_edge:
+                        if alt:
                             try:
-                                alt.value = selected_edge
+                                alt.value = all_finish_groove_edges
                             except:
                                 pass
-                    # Spindle speed for finishing
-                    sp2 = finishInput.parameters.itemByName('spindleSpeed')
-                    if sp2:
+                
+                # Spindle speed for finishing
+                sp2 = finishInput.parameters.itemByName('spindleSpeed')
+                if sp2:
+                    try:
+                        sp2.expression = f"{finish_rpm:.0f} rpm"
+                    except:
+                        pass
+                # Cutting feed (finishing feed per rev)
+                for fn in ('cuttingFeedrate', 'cuttingFeedRate', 'feedPerRev', 'cuttingFeedPerRev', 'feedrate', 'feedRate'):
+                    p = finishInput.parameters.itemByName(fn)
+                    if p:
                         try:
-                            sp2.expression = f"{finish_rpm:.0f} rpm"
+                            p.expression = f"{finish_feed:.3f} mm/rev"
                         except:
                             pass
-                    # Cutting feed (finishing feed per rev)
-                    for fn in ('cuttingFeedrate', 'cuttingFeedRate', 'feedPerRev', 'cuttingFeedPerRev', 'feedrate', 'feedRate'):
-                        p = finishInput.parameters.itemByName(fn)
-                        if p:
-                            try:
-                                p.expression = f"{finish_feed:.3f} mm/rev"
-                            except:
-                                pass
-                    # Lead-in/out feeds for finishing
-                    for ln in ('leadInFeedrate', 'leadInFeedRate', 'leadInFeedPerRev',
-                               'leadOutFeedrate', 'leadOutFeedRate', 'leadOutFeedPerRev'):
-                        p = finishInput.parameters.itemByName(ln)
-                        if p:
-                            try:
-                                p.expression = f"{finish_feed:.3f} mm/rev"
-                            except:
-                                pass
-                    fgFolder.operations.add(finishInput)
+                # Lead-in/out feeds for finishing
+                for ln in ('leadInFeedrate', 'leadInFeedRate', 'leadInFeedPerRev',
+                           'leadOutFeedrate', 'leadOutFeedRate', 'leadOutFeedPerRev'):
+                    p = finishInput.parameters.itemByName(ln)
+                    if p:
+                        try:
+                            p.expression = f"{finish_feed:.3f} mm/rev"
+                        except:
+                            pass
+                fgFolder.operations.add(finishInput)
 
             # 6) Threading – one threading operation per detected threaded face
             if threadFaces and threadStrat:
