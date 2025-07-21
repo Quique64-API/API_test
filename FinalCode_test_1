@@ -223,39 +223,56 @@ def run(context):
             tools = {"face": None, "rough": None, "finish": None, "groove": None, "part": None, "thread": None}
             sources = [selectedLib, turningLib] if selectedLib else [turningLib]
             odGrooveTool = None  # to hold an OD grooving tool if found
+            partingTool = None   # dedicated parting/cutoff tool if found
+            
             for lib in sources:
                 if not lib:
                     continue
                 for t in lib:
                     tool_name = getattr(t, 'displayName', '').lower()
-                    # Check for an OD grooving tool (by name keywords)
-                    if ("groove" in tool_name or "grooving" in tool_name) and "od" in tool_name:
+                    
+                    # Priority 1: Look for dedicated parting/cutoff tools first
+                    if ("part" in tool_name or "cutoff" in tool_name or "parting" in tool_name or "cut-off" in tool_name):
+                        if partingTool is None:
+                            partingTool = t
+                            
+                    # Priority 2: Look for OD grooving tools (good for both grooving and parting)
+                    if ("groove" in tool_name or "grooving" in tool_name) and ("od" in tool_name or "external" in tool_name):
                         if odGrooveTool is None:
-                            odGrooveTool = t  # prefer the first OD grooving tool found
-                    # Select tools by type keywords (if not already selected)
+                            odGrooveTool = t
+                            
+                    # Priority 3: General grooving tools (backup for OD grooving)
+                    if ("groove" in tool_name or "grooving" in tool_name) and not tools["groove"]:
+                        tools["groove"] = t
+                        
+                    # Select other tools by type keywords (if not already selected)
                     if "face" in tool_name and not tools["face"]:
                         tools["face"] = t
                     if ("rough" in tool_name or "roughing" in tool_name) and not tools["rough"]:
                         tools["rough"] = t
                     if ("finish" in tool_name or "finishing" in tool_name) and not tools["finish"]:
                         tools["finish"] = t
-                    if ("groove" in tool_name or "grooving" in tool_name) and not tools["groove"]:
-                        tools["groove"] = t
-                    if ("part" in tool_name or "cutoff" in tool_name or "parting" in tool_name) and not tools["part"]:
-                        tools["part"] = t
                     if ("thread" in tool_name or "threading" in tool_name) and not tools["thread"]:
                         tools["thread"] = t
-                # Break out early if all tool types found
-                if all(tools.values()):
+                        
+                # Break out early if all critical tools found
+                if tools["face"] and tools["rough"] and tools["finish"] and (odGrooveTool or tools["groove"]) and (partingTool or odGrooveTool):
                     break
-            # If an OD grooving tool is available, prefer it for groove and part-off
+                    
+            # Smart tool assignment priority for part-off:
+            # 1st choice: Dedicated parting tool
+            # 2nd choice: OD grooving tool
+            # 3rd choice: Any grooving tool
+            if partingTool:
+                tools["part"] = partingTool
+            elif odGrooveTool:
+                tools["part"] = odGrooveTool
+            else:
+                tools["part"] = tools["groove"]
+                
+            # For grooving operations, prefer OD grooving tool if available
             if odGrooveTool:
-                # Override groove tool if the current one is missing or not specifically OD
-                if not tools["groove"] or ("od" not in getattr(tools["groove"], 'displayName', '').lower()):
-                    tools["groove"] = odGrooveTool
-                # Override part-off tool if no dedicated part/cutoff tool was found
-                if not tools["part"] or ("part" not in getattr(tools["part"], 'displayName', '').lower() and "cut" not in getattr(tools["part"], 'displayName', '').lower()):
-                    tools["part"] = odGrooveTool
+                tools["groove"] = odGrooveTool
             # Fallback within tool categories: ensure no None remains by substituting similar tools
             tools["face"]   = tools["face"]   or tools["rough"]
             tools["rough"]  = tools["rough"]  or tools["face"]
@@ -615,6 +632,13 @@ def run(context):
                 partInput = ops.createInput(partStrat)
                 partInput.tool = tools["part"]
                 partInput.displayName = "Part-Off"
+                
+                # Debug: Show which tool was selected for part-off
+                if tools["part"]:
+                    selectedToolName = getattr(tools["part"], 'displayName', 'Unknown Tool')
+                    ui.messageBox(f"Part-off tool selected: {selectedToolName}", "Tool Selection Info")
+                else:
+                    ui.messageBox("Warning: No suitable tool found for part-off operation!", "Tool Selection Warning")
                 # Optionally, select the rear face of the part as the cut-off geometry
                 try:
                     backFace = None
