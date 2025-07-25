@@ -693,7 +693,9 @@ def run(context):
                         diam = 0.0
                         dparam = t.parameters.itemByName("tool_diameter")
                         if dparam:
-                            diam = adsk.core.FloatParameterValue.cast(dparam.value).value
+                            # CAM parameters use FloatParameterValue under the
+                            # adsk.cam namespace, not adsk.core
+                            diam = adsk.cam.FloatParameterValue.cast(dparam.value).value
                         # Choose a mid-size endmill for roughing and a small one for detail
                         if not mtools["roughMill"] and 6.0 <= diam <= 12.0:
                             mtools["roughMill"] = t
@@ -740,8 +742,12 @@ def run(context):
                 adaptOp.parameters.itemByName('tolerance').expression = '0.1 mm'
                 adaptOp.parameters.itemByName('optimalLoad').expression = '0.4 * tool_diameter'
                 adaptOp.parameters.itemByName('stockToLeave').value.value = True
-                adaptOp.parameters.itemByName('radialStockToLeave').expression = '0.2 mm'
-                adaptOp.parameters.itemByName('axialStockToLeave').expression  = '0.2 mm'
+                p = adaptOp.parameters.itemByName('radialStockToLeave')
+                if p:
+                    p.expression = '0.2 mm'
+                p = adaptOp.parameters.itemByName('axialStockToLeave')
+                if p:
+                    p.expression = '0.2 mm'
                 # Constrain to pocket boundary if available
                 try:
                     bParam = adaptOp.parameters.itemByName('boundaries')
@@ -761,8 +767,12 @@ def run(context):
             extOp.displayName = "Adaptive Clearing - Exterior"
             extOp.parameters.itemByName('tolerance').expression = '0.2 mm'
             extOp.parameters.itemByName('stockToLeave').value.value = True
-            extOp.parameters.itemByName('radialStockToLeave').expression = '0.3 mm'
-            extOp.parameters.itemByName('axialStockToLeave').expression  = '0 mm'
+            p = extOp.parameters.itemByName('radialStockToLeave')
+            if p:
+                p.expression = '0.3 mm'
+            p = extOp.parameters.itemByName('axialStockToLeave')
+            if p:
+                p.expression  = '0 mm'
             try:
                 silParam = extOp.parameters.itemByName('silhouetteBoundary')
                 if silParam:
@@ -791,13 +801,16 @@ def run(context):
 
             # Drilling operations for recognized hole groups
             if holeGroups.count > 0:
-                holeFolder = millingSetup.folders.add("Hole Machining")
+                holeFolder = millingSetup.folders.addFolder("Hole Machining")
                 for i in range(holeGroups.count):
                     hg = holeGroups.item(i)
                     if hg.count == 0:
                         continue
                     sampleHole = hg.item(0)
-                    holeDia = sampleHole.diameter
+                    try:
+                        holeDia = sampleHole.diameter
+                    except AttributeError:
+                        holeDia = sampleHole.topDiameter
                     # Select a drill closest to the hole diameter
                     selDrill = None
                     bestDiff = float('inf')
@@ -807,7 +820,8 @@ def run(context):
                         for t in lib:
                             dParam = t.parameters.itemByName("tool_diameter")
                             if dParam:
-                                dval = adsk.core.FloatParameterValue.cast(dParam.value).value
+                                # The parameter value is a CAM FloatParameterValue
+                                dval = adsk.cam.FloatParameterValue.cast(dParam.value).value
                                 diff = abs(dval - holeDia)
                                 if diff < bestDiff:
                                     bestDiff = diff

@@ -456,7 +456,8 @@ def run(context):
                         # pick a medium size tool (8mm-12mm) for roughing
                         try:
                             diamParam = tool.parameters.itemByName("tool_diameter")
-                            diameter = adsk.core.FloatParameterValue.cast(diamParam.value).value if diamParam else 0
+                            # Use CAM FloatParameterValue to access numeric diameter
+                            diameter = adsk.cam.FloatParameterValue.cast(diamParam.value).value if diamParam else 0
                         except:
                             diameter = 0
                         if diameter >= 6.0 and diameter <= 12.0:
@@ -608,7 +609,8 @@ def run(context):
                         for tool in drillingLib:
                             try:
                                 diamParam = tool.parameters.itemByName("tool_diameter")
-                                tdiam = adsk.core.FloatParameterValue.cast(diamParam.value).value if diamParam else 0
+                                # Cast using CAM namespace to retrieve the diameter
+                                tdiam = adsk.cam.FloatParameterValue.cast(diamParam.value).value if diamParam else 0
                             except:
                                 tdiam = 0
                             if tdiam <= 0: 
