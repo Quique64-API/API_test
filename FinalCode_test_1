@@ -693,7 +693,9 @@ def run(context):
                         diam = 0.0
                         dparam = t.parameters.itemByName("tool_diameter")
                         if dparam:
-                            diam = adsk.core.FloatParameterValue.cast(dparam.value).value
+                            # CAM parameters use FloatParameterValue under the
+                            # adsk.cam namespace, not adsk.core
+                            diam = adsk.cam.FloatParameterValue.cast(dparam.value).value
                         # Choose a mid-size endmill for roughing and a small one for detail
                         if not mtools["roughMill"] and 6.0 <= diam <= 12.0:
                             mtools["roughMill"] = t
@@ -818,7 +820,8 @@ def run(context):
                         for t in lib:
                             dParam = t.parameters.itemByName("tool_diameter")
                             if dParam:
-                                dval = adsk.core.FloatParameterValue.cast(dParam.value).value
+                                # The parameter value is a CAM FloatParameterValue
+                                dval = adsk.cam.FloatParameterValue.cast(dParam.value).value
                                 diff = abs(dval - holeDia)
                                 if diff < bestDiff:
                                     bestDiff = diff
