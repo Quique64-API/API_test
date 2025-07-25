@@ -805,7 +805,10 @@ def run(context):
                     if hg.count == 0:
                         continue
                     sampleHole = hg.item(0)
-                    holeDia = sampleHole.diameter
+                    try:
+                        holeDia = sampleHole.diameter
+                    except AttributeError:
+                        holeDia = sampleHole.topDiameter
                     # Select a drill closest to the hole diameter
                     selDrill = None
                     bestDiff = float('inf')
