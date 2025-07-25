@@ -740,8 +740,12 @@ def run(context):
                 adaptOp.parameters.itemByName('tolerance').expression = '0.1 mm'
                 adaptOp.parameters.itemByName('optimalLoad').expression = '0.4 * tool_diameter'
                 adaptOp.parameters.itemByName('stockToLeave').value.value = True
-                adaptOp.parameters.itemByName('radialStockToLeave').expression = '0.2 mm'
-                adaptOp.parameters.itemByName('axialStockToLeave').expression  = '0.2 mm'
+                p = adaptOp.parameters.itemByName('radialStockToLeave')
+                if p:
+                    p.expression = '0.2 mm'
+                p = adaptOp.parameters.itemByName('axialStockToLeave')
+                if p:
+                    p.expression = '0.2 mm'
                 # Constrain to pocket boundary if available
                 try:
                     bParam = adaptOp.parameters.itemByName('boundaries')
@@ -761,8 +765,12 @@ def run(context):
             extOp.displayName = "Adaptive Clearing - Exterior"
             extOp.parameters.itemByName('tolerance').expression = '0.2 mm'
             extOp.parameters.itemByName('stockToLeave').value.value = True
-            extOp.parameters.itemByName('radialStockToLeave').expression = '0.3 mm'
-            extOp.parameters.itemByName('axialStockToLeave').expression  = '0 mm'
+            p = extOp.parameters.itemByName('radialStockToLeave')
+            if p:
+                p.expression = '0.3 mm'
+            p = extOp.parameters.itemByName('axialStockToLeave')
+            if p:
+                p.expression  = '0 mm'
             try:
                 silParam = extOp.parameters.itemByName('silhouetteBoundary')
                 if silParam:
