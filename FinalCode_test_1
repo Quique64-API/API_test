@@ -675,14 +675,31 @@ def run(context):
             millingSetup = setups.add(millSetupInput)
             millingSetup.name = "Milling Setup"
             millingSetup.stockMode = adsk.cam.SetupStockModes.RelativeBoxStock
-            # Stock offsets for milling
-            millingSetup.parameters.itemByName('job_stockOffsetMode').expression  = "'simple'"
-            millingSetup.parameters.itemByName('job_stockOffsetSides').expression = '3 mm'
-            millingSetup.parameters.itemByName('job_stockOffsetTop').expression   = '3 mm'
-            try:
-                millingSetup.parameters.itemByName('job_stockOffsetBottom').expression = '0 mm'
-            except:
-                pass
+            # Stock offsets for milling with safety checks
+            stockOffsetMode_param = millingSetup.parameters.itemByName('job_stockOffsetMode')
+            if stockOffsetMode_param:
+                try:
+                    stockOffsetMode_param.expression = "'simple'"
+                except:
+                    pass
+            stockOffsetSides_param = millingSetup.parameters.itemByName('job_stockOffsetSides')
+            if stockOffsetSides_param:
+                try:
+                    stockOffsetSides_param.expression = '3 mm'
+                except:
+                    pass
+            stockOffsetTop_param = millingSetup.parameters.itemByName('job_stockOffsetTop')
+            if stockOffsetTop_param:
+                try:
+                    stockOffsetTop_param.expression = '3 mm'
+                except:
+                    pass
+            stockOffsetBottom_param = millingSetup.parameters.itemByName('job_stockOffsetBottom')
+            if stockOffsetBottom_param:
+                try:
+                    stockOffsetBottom_param.expression = '0 mm'
+                except:
+                    pass
             # WCS origin: top center of stock
             try:
                 om = millingSetup.parameters.itemByName('wcs_origin_mode')
@@ -761,11 +778,37 @@ def run(context):
                 adaptOp = mops.createInput('adaptive')
                 adaptOp.tool = mtools["roughMill"]
                 adaptOp.displayName = "Adaptive Clearing - Pocket"
-                adaptOp.parameters.itemByName('tolerance').expression = '0.1 mm'
-                adaptOp.parameters.itemByName('optimalLoad').expression = '0.4 * tool_diameter'
-                adaptOp.parameters.itemByName('stockToLeave').value.value = True
-                adaptOp.parameters.itemByName('radialStockToLeave').expression = '0.2 mm'
-                adaptOp.parameters.itemByName('axialStockToLeave').expression  = '0.2 mm'
+                # Set parameters with safety checks
+                tolerance_param = adaptOp.parameters.itemByName('tolerance')
+                if tolerance_param:
+                    try:
+                        tolerance_param.expression = '0.1 mm'
+                    except:
+                        pass
+                optimalLoad_param = adaptOp.parameters.itemByName('optimalLoad')
+                if optimalLoad_param:
+                    try:
+                        optimalLoad_param.expression = '0.4 * tool_diameter'
+                    except:
+                        pass
+                stockToLeave_param = adaptOp.parameters.itemByName('stockToLeave')
+                if stockToLeave_param:
+                    try:
+                        stockToLeave_param.value.value = True
+                    except:
+                        pass
+                radialStock_param = adaptOp.parameters.itemByName('radialStockToLeave')
+                if radialStock_param:
+                    try:
+                        radialStock_param.expression = '0.2 mm'
+                    except:
+                        pass
+                axialStock_param = adaptOp.parameters.itemByName('axialStockToLeave')
+                if axialStock_param:
+                    try:
+                        axialStock_param.expression = '0.2 mm'
+                    except:
+                        pass
                 # Constrain to pocket boundary if available
                 try:
                     bParam = adaptOp.parameters.itemByName('boundaries')
@@ -783,10 +826,31 @@ def run(context):
             extOp = mops.createInput('adaptive')
             extOp.tool = mtools["roughMill"]
             extOp.displayName = "Adaptive Clearing - Exterior"
-            extOp.parameters.itemByName('tolerance').expression = '0.2 mm'
-            extOp.parameters.itemByName('stockToLeave').value.value = True
-            extOp.parameters.itemByName('radialStockToLeave').expression = '0.3 mm'
-            extOp.parameters.itemByName('axialStockToLeave').expression  = '0 mm'
+            # Set parameters with safety checks
+            ext_tolerance_param = extOp.parameters.itemByName('tolerance')
+            if ext_tolerance_param:
+                try:
+                    ext_tolerance_param.expression = '0.2 mm'
+                except:
+                    pass
+            ext_stockToLeave_param = extOp.parameters.itemByName('stockToLeave')
+            if ext_stockToLeave_param:
+                try:
+                    ext_stockToLeave_param.value.value = True
+                except:
+                    pass
+            ext_radialStock_param = extOp.parameters.itemByName('radialStockToLeave')
+            if ext_radialStock_param:
+                try:
+                    ext_radialStock_param.expression = '0.3 mm'
+                except:
+                    pass
+            ext_axialStock_param = extOp.parameters.itemByName('axialStockToLeave')
+            if ext_axialStock_param:
+                try:
+                    ext_axialStock_param.expression = '0 mm'
+                except:
+                    pass
             try:
                 silParam = extOp.parameters.itemByName('silhouetteBoundary')
                 if silParam:
@@ -801,8 +865,19 @@ def run(context):
                 finishPocketOp = mops.createInput('pocket2d')
                 finishPocketOp.tool = mtools["roughMill"]  # using same tool for finishing
                 finishPocketOp.displayName = "Pocket Finish"
-                finishPocketOp.parameters.itemByName('tolerance').expression = '0.05 mm'
-                finishPocketOp.parameters.itemByName('stockToLeave').value.value = False
+                # Set parameters with safety checks
+                finish_tolerance_param = finishPocketOp.parameters.itemByName('tolerance')
+                if finish_tolerance_param:
+                    try:
+                        finish_tolerance_param.expression = '0.05 mm'
+                    except:
+                        pass
+                finish_stockToLeave_param = finishPocketOp.parameters.itemByName('stockToLeave')
+                if finish_stockToLeave_param:
+                    try:
+                        finish_stockToLeave_param.value.value = False
+                    except:
+                        pass
                 try:
                     geomParam = finishPocketOp.parameters.itemByName('contours')
                     roughBound = roughOp.parameters.itemByName('boundaries')
@@ -864,9 +939,19 @@ def run(context):
                         drillOp.parameters.itemByName('holeFaces').value = holeFaces
                     except:
                         pass
-                    # Through-hole settings
-                    drillOp.parameters.itemByName('drillTipThroughBottom').expression = 'true'
-                    drillOp.parameters.itemByName('breakThroughDepth').expression     = '1 mm'
+                    # Through-hole settings with safety checks
+                    drillTipThrough_param = drillOp.parameters.itemByName('drillTipThroughBottom')
+                    if drillTipThrough_param:
+                        try:
+                            drillTipThrough_param.expression = 'true'
+                        except:
+                            pass
+                    breakThroughDepth_param = drillOp.parameters.itemByName('breakThroughDepth')
+                    if breakThroughDepth_param:
+                        try:
+                            breakThroughDepth_param.expression = '1 mm'
+                        except:
+                            pass
 
                     # If tapped, add a tapping operation
                     if tapped:
@@ -928,8 +1013,19 @@ def run(context):
             contourOp = mops.createInput('contour2d')
             contourOp.tool = mtools["roughMill"]
             contourOp.displayName = "Outer Contour"
-            contourOp.parameters.itemByName('tolerance').expression = '0.05 mm'
-            contourOp.parameters.itemByName('stockToLeave').value.value = False
+            # Set parameters with safety checks
+            contour_tolerance_param = contourOp.parameters.itemByName('tolerance')
+            if contour_tolerance_param:
+                try:
+                    contour_tolerance_param.expression = '0.05 mm'
+                except:
+                    pass
+            contour_stockToLeave_param = contourOp.parameters.itemByName('stockToLeave')
+            if contour_stockToLeave_param:
+                try:
+                    contour_stockToLeave_param.value.value = False
+                except:
+                    pass
             try:
                 # Select bottom outside edges of the part for the contour cut
                 edges = []
