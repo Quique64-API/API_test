@@ -791,7 +791,7 @@ def run(context):
 
             # Drilling operations for recognized hole groups
             if holeGroups.count > 0:
-                holeFolder = millingSetup.folders.add("Hole Machining")
+                holeFolder = millingSetup.folders.addFolder("Hole Machining")
                 for i in range(holeGroups.count):
                     hg = holeGroups.item(i)
                     if hg.count == 0:
