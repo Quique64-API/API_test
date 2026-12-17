@@ -1,0 +1,3 @@
+# 01 — Fusion API Research Prompt
+
+Research the documented and observed Autodesk Fusion Python API behavior needed by this project. Focus on setups, operations, parameters, tool libraries, toolpath generation, feature recognition and compatibility. Use primary Autodesk sources for API claims. Record class/method names, API version/deprecation information and required extensions where relevant. Do not write production code. Deliver `research/fusion_api/*.md` and a `handoff.json` proposal. Distinguish documented, observed and inferred claims. Include exact tests the Development Workspace should run.

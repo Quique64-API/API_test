@@ -1,0 +1,75 @@
+{
+  "schema_version": "0.3.0",
+  "job_id": "fixture-facing-001",
+  "intent": "illustrative",
+  "milestone": "milestone_1",
+  "units": {
+    "length": "mm",
+    "rotational_speed": "rpm",
+    "linear_feed": "mm/min",
+    "cutting_speed": "m/min",
+    "feed_per_tooth": "mm/tooth",
+    "angle": "degrees"
+  },
+  "mode": "milling",
+  "model": {
+    "document_id": "EXAMPLE_DOCUMENT",
+    "document_revision": "EXAMPLE_REVISION",
+    "fixture_sha256": null,
+    "body_name": "CAM_TEST_PART",
+    "body_path": "EXAMPLE_OCCURRENCE/CAM_TEST_PART"
+  },
+  "setup": {
+    "wcs": {
+      "orientation": "model",
+      "origin": "stock_top_center"
+    },
+    "stock": {
+      "type": "fixed_box",
+      "x_mm": 60.0,
+      "y_mm": 40.0,
+      "z_mm": 12.0,
+      "placement": {
+        "reference": "model_origin",
+        "orientation": "model_axes",
+        "min_corner_mm": null
+      }
+    }
+  },
+  "machine": {
+    "status": "unknown",
+    "reason": "Actual benchmark machine not specified."
+  },
+  "material": {
+    "status": "unknown",
+    "reason": "Actual benchmark material not specified."
+  },
+  "tools": [
+    {
+      "tool_ref": "face-tool",
+      "tool_library_id": "V1_TEST_LIBRARY",
+      "tool_id": "FACE_TOOL_01",
+      "holder": {
+        "status": "unknown",
+        "reason": "Actual benchmark holder not specified."
+      }
+    }
+  ],
+  "operations": [
+    {
+      "id": "face",
+      "strategy": "face",
+      "template_id": "FACE_V1",
+      "template_revision": "EXAMPLE_REVISION",
+      "tool_ref": "face-tool",
+      "parameter_source": {
+        "status": "unknown",
+        "reason": "Approved parameter snapshot not available."
+      }
+    }
+  ],
+  "safety": {
+    "allow_post": false,
+    "allow_machine_execution": false
+  }
+}

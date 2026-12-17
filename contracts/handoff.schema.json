@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "handoff.schema.json",
+  "title": "Research Handoff",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "handoff_id",
+    "topic",
+    "status",
+    "scope",
+    "evidence",
+    "findings",
+    "recommendations",
+    "tests_required",
+    "safety_implications",
+    "open_questions",
+    "affected_paths",
+    "approval",
+    "kind",
+    "implementation_milestone",
+    "accepted_adr_ids",
+    "execution_surface"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.3.0"
+    },
+    "handoff_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "review_required",
+        "approved",
+        "superseded"
+      ]
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "description"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "documented",
+              "observed",
+              "inferred"
+            ]
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tests_required": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "safety_implications": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "affected_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner",
+        "approved",
+        "date"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        }
+      }
+    },
+    "kind": {
+      "enum": [
+        "research",
+        "implementation"
+      ]
+    },
+    "implementation_milestone": {
+      "enum": [
+        null,
+        "milestone_1",
+        "milestone_2"
+      ]
+    },
+    "accepted_adr_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^ADR-[0-9]{4}$"
+      },
+      "uniqueItems": true
+    },
+    "execution_surface": {
+      "anyOf": [
+        {
+          "const": "fusion_local_python"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "implementation"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "implementation_milestone": {
+            "enum": [
+              "milestone_1",
+              "milestone_2"
+            ]
+          },
+          "accepted_adr_ids": {
+            "allOf": [
+              {
+                "contains": {
+                  "const": "ADR-0001"
+                }
+              },
+              {
+                "contains": {
+                  "const": "ADR-0002"
+                }
+              },
+              {
+                "contains": {
+                  "const": "ADR-0003"
+                }
+              }
+            ]
+          },
+          "execution_surface": {
+            "const": "fusion_local_python"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "implementation_milestone": {
+            "const": null
+          },
+          "execution_surface": {
+            "const": null
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "approved"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "approval": {
+            "properties": {
+              "owner": {
+                "const": "Enrique"
+              },
+              "approved": {
+                "const": true
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "approval": {
+            "properties": {
+              "approved": {
+                "const": false
+              },
+              "date": {
+                "const": null
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

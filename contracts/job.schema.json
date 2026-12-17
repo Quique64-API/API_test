@@ -1,0 +1,654 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "job.schema.json",
+  "title": "CAM Job",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.3.0"
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "intent": {
+      "enum": [
+        "illustrative",
+        "execution_candidate"
+      ]
+    },
+    "milestone": {
+      "enum": [
+        "milestone_1",
+        "milestone_2"
+      ]
+    },
+    "units": {
+      "const": {
+        "length": "mm",
+        "rotational_speed": "rpm",
+        "linear_feed": "mm/min",
+        "cutting_speed": "m/min",
+        "feed_per_tooth": "mm/tooth",
+        "angle": "degrees"
+      }
+    },
+    "mode": {
+      "const": "milling"
+    },
+    "model": {
+      "$ref": "#/$defs/model"
+    },
+    "setup": {
+      "$ref": "#/$defs/setup"
+    },
+    "machine": {
+      "$ref": "#/$defs/applicability"
+    },
+    "material": {
+      "$ref": "#/$defs/applicability"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/tool"
+      },
+      "minItems": 1
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/operation"
+      },
+      "minItems": 1
+    },
+    "safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow_post": {
+          "const": false
+        },
+        "allow_machine_execution": {
+          "const": false
+        }
+      },
+      "required": [
+        "allow_post",
+        "allow_machine_execution"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "job_id",
+    "intent",
+    "milestone",
+    "units",
+    "mode",
+    "model",
+    "setup",
+    "machine",
+    "material",
+    "tools",
+    "operations",
+    "safety"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "milestone": {
+            "const": "milestone_1"
+          }
+        },
+        "required": [
+          "milestone"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "prefixItems": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/operation"
+                  },
+                  {
+                    "properties": {
+                      "strategy": {
+                        "const": "face"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "items": false
+          },
+          "tools": {
+            "maxItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "milestone": {
+            "const": "milestone_2"
+          }
+        },
+        "required": [
+          "milestone"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operations": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "prefixItems": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/operation"
+                  },
+                  {
+                    "properties": {
+                      "strategy": {
+                        "const": "face"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/operation"
+                  },
+                  {
+                    "properties": {
+                      "strategy": {
+                        "const": "pocket"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/operation"
+                  },
+                  {
+                    "properties": {
+                      "strategy": {
+                        "const": "drill"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/operation"
+                  },
+                  {
+                    "properties": {
+                      "strategy": {
+                        "const": "contour"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "items": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "intent": {
+            "const": "execution_candidate"
+          }
+        },
+        "required": [
+          "intent"
+        ]
+      },
+      "then": {
+        "properties": {
+          "model": {
+            "properties": {
+              "fixture_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "setup": {
+            "properties": {
+              "stock": {
+                "properties": {
+                  "placement": {
+                    "properties": {
+                      "min_corner_mm": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "machine": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "specified",
+                  "not_applicable"
+                ]
+              }
+            }
+          },
+          "material": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "specified",
+                  "not_applicable"
+                ]
+              }
+            }
+          },
+          "tools": {
+            "items": {
+              "properties": {
+                "holder": {
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "specified",
+                        "not_applicable"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "operations": {
+            "items": {
+              "properties": {
+                "parameter_source": {
+                  "properties": {
+                    "status": {
+                      "const": "specified"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ]
+    },
+    "applicability": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "specified"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "status",
+            "id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "unknown"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "not_applicable"
+            },
+            "rule_id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "rationale": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "approval_evidence": {
+              "$ref": "#/$defs/evidence"
+            }
+          },
+          "required": [
+            "status",
+            "rule_id",
+            "rationale",
+            "approval_evidence"
+          ]
+        }
+      ]
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "document_revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "fixture_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "body_name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "body_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "document_id",
+        "document_revision",
+        "fixture_sha256",
+        "body_name",
+        "body_path"
+      ]
+    },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wcs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "orientation": {
+              "const": "model"
+            },
+            "origin": {
+              "const": "stock_top_center"
+            }
+          },
+          "required": [
+            "orientation",
+            "origin"
+          ]
+        },
+        "stock": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "fixed_box"
+            },
+            "x_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "y_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "z_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "placement": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "reference": {
+                  "const": "model_origin"
+                },
+                "orientation": {
+                  "const": "model_axes"
+                },
+                "min_corner_mm": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "reference",
+                "orientation",
+                "min_corner_mm"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "x_mm",
+            "y_mm",
+            "z_mm",
+            "placement"
+          ]
+        }
+      },
+      "required": [
+        "wcs",
+        "stock"
+      ]
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tool_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "tool_library_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "tool_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "holder": {
+          "$ref": "#/$defs/applicability"
+        }
+      },
+      "required": [
+        "tool_ref",
+        "tool_library_id",
+        "tool_id",
+        "holder"
+      ]
+    },
+    "parameter_source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "unknown"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "specified"
+            },
+            "kind": {
+              "enum": [
+                "template_snapshot",
+                "explicit_parameter_snapshot"
+              ]
+            },
+            "source": {
+              "$ref": "#/$defs/evidence"
+            }
+          },
+          "required": [
+            "status",
+            "kind",
+            "source"
+          ]
+        }
+      ]
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "strategy": {
+          "enum": [
+            "face",
+            "pocket",
+            "drill",
+            "contour"
+          ]
+        },
+        "template_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "template_revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "tool_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "parameter_source": {
+          "$ref": "#/$defs/parameter_source"
+        }
+      },
+      "required": [
+        "id",
+        "strategy",
+        "template_id",
+        "template_revision",
+        "tool_ref",
+        "parameter_source"
+      ]
+    }
+  }
+}

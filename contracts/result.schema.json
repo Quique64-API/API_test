@@ -1,0 +1,901 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "result.schema.json",
+  "title": "CAM Result",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.3.0"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "job_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "plan_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "plan_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "milestone": {
+      "enum": [
+        "milestone_1",
+        "milestone_2"
+      ]
+    },
+    "units": {
+      "const": {
+        "length": "mm",
+        "rotational_speed": "rpm",
+        "linear_feed": "mm/min",
+        "cutting_speed": "m/min",
+        "feed_per_tooth": "mm/tooth",
+        "angle": "degrees"
+      }
+    },
+    "status": {
+      "enum": [
+        "awaiting_human_review",
+        "passed",
+        "failed",
+        "blocked"
+      ]
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "git_commit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "execution_surface": {
+          "anyOf": [
+            {
+              "const": "fusion_local_python"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fusion_version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "capability_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/evidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "git_commit",
+        "execution_surface",
+        "fusion_version",
+        "capability_evidence"
+      ]
+    },
+    "cam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "setup_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expected_operations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "generated_operations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed_operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/planned_operation"
+          }
+        },
+        "setup_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/evidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "toolpath_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/evidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "toolpath_generation_completed": {
+          "type": "boolean"
+        },
+        "toolpath_valid": {
+          "type": "boolean"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          }
+        }
+      },
+      "required": [
+        "setup_count",
+        "expected_operations",
+        "generated_operations",
+        "observed_operations",
+        "setup_evidence",
+        "toolpath_evidence",
+        "toolpath_generation_completed",
+        "toolpath_valid",
+        "errors",
+        "warnings"
+      ]
+    },
+    "safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "post_processed": {
+          "const": false
+        },
+        "machine_executed": {
+          "const": false
+        }
+      },
+      "required": [
+        "post_processed",
+        "machine_executed"
+      ]
+    },
+    "human_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewer": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "simulation_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/evidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "reviewer",
+        "status",
+        "date",
+        "notes",
+        "simulation_evidence"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "pending"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reviewer": {
+                "const": null
+              },
+              "date": {
+                "const": null
+              },
+              "simulation_evidence": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reviewer": {
+                "const": "Enrique"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "notes": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "simulation_evidence": {
+                "$ref": "#/$defs/evidence"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "fixture_sha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "job_id",
+    "job_sha256",
+    "plan_id",
+    "plan_sha256",
+    "milestone",
+    "units",
+    "status",
+    "environment",
+    "cam",
+    "safety",
+    "human_review",
+    "fixture_sha256"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "awaiting_human_review",
+              "passed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "environment": {
+            "properties": {
+              "git_commit": {
+                "type": "string",
+                "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+              },
+              "execution_surface": {
+                "const": "fusion_local_python"
+              },
+              "fusion_version": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "capability_evidence": {
+                "$ref": "#/$defs/evidence"
+              }
+            }
+          },
+          "cam": {
+            "properties": {
+              "setup_count": {
+                "const": 1
+              },
+              "toolpath_generation_completed": {
+                "const": true
+              },
+              "toolpath_valid": {
+                "const": true
+              },
+              "errors": {
+                "maxItems": 0
+              },
+              "setup_evidence": {
+                "$ref": "#/$defs/evidence"
+              },
+              "toolpath_evidence": {
+                "$ref": "#/$defs/evidence"
+              }
+            }
+          },
+          "fixture_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "passed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "human_review": {
+            "properties": {
+              "status": {
+                "const": "approved"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "awaiting_human_review"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "human_review": {
+            "properties": {
+              "status": {
+                "const": "pending"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "cam": {
+            "properties": {
+              "setup_count": {
+                "const": 0
+              },
+              "generated_operations": {
+                "const": 0
+              },
+              "observed_operations": {
+                "maxItems": 0
+              },
+              "setup_evidence": {
+                "const": null
+              },
+              "toolpath_evidence": {
+                "const": null
+              },
+              "toolpath_generation_completed": {
+                "const": false
+              },
+              "toolpath_valid": {
+                "const": false
+              },
+              "errors": {
+                "minItems": 1
+              }
+            }
+          },
+          "human_review": {
+            "properties": {
+              "status": {
+                "const": "pending"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "failed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "cam": {
+            "properties": {
+              "errors": {
+                "minItems": 1
+              }
+            }
+          },
+          "human_review": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "pending",
+                  "rejected"
+                ]
+              }
+            }
+          },
+          "environment": {
+            "properties": {
+              "git_commit": {
+                "type": "string",
+                "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+              },
+              "execution_surface": {
+                "const": "fusion_local_python"
+              },
+              "fusion_version": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "capability_evidence": {
+                "$ref": "#/$defs/evidence"
+              }
+            }
+          },
+          "fixture_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "milestone": {
+            "const": "milestone_1"
+          }
+        },
+        "required": [
+          "milestone"
+        ]
+      },
+      "then": {
+        "properties": {
+          "cam": {
+            "properties": {
+              "expected_operations": {
+                "const": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "milestone": {
+            "const": "milestone_1"
+          },
+          "status": {
+            "enum": [
+              "awaiting_human_review",
+              "passed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cam": {
+            "properties": {
+              "generated_operations": {
+                "const": 1
+              },
+              "observed_operations": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "prefixItems": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/planned_operation"
+                      },
+                      {
+                        "properties": {
+                          "strategy": {
+                            "const": "face"
+                          },
+                          "sequence": {
+                            "const": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "items": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "milestone": {
+            "const": "milestone_2"
+          }
+        },
+        "required": [
+          "milestone"
+        ]
+      },
+      "then": {
+        "properties": {
+          "cam": {
+            "properties": {
+              "expected_operations": {
+                "const": 4
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "milestone": {
+            "const": "milestone_2"
+          },
+          "status": {
+            "enum": [
+              "awaiting_human_review",
+              "passed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cam": {
+            "properties": {
+              "generated_operations": {
+                "const": 4
+              },
+              "observed_operations": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "prefixItems": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/planned_operation"
+                      },
+                      {
+                        "properties": {
+                          "strategy": {
+                            "const": "face"
+                          },
+                          "sequence": {
+                            "const": 1
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/planned_operation"
+                      },
+                      {
+                        "properties": {
+                          "strategy": {
+                            "const": "pocket"
+                          },
+                          "sequence": {
+                            "const": 2
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/planned_operation"
+                      },
+                      {
+                        "properties": {
+                          "strategy": {
+                            "const": "drill"
+                          },
+                          "sequence": {
+                            "const": 3
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/planned_operation"
+                      },
+                      {
+                        "properties": {
+                          "strategy": {
+                            "const": "contour"
+                          },
+                          "sequence": {
+                            "const": 4
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "items": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ]
+    },
+    "parameter_source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "unknown"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "specified"
+            },
+            "kind": {
+              "enum": [
+                "template_snapshot",
+                "explicit_parameter_snapshot"
+              ]
+            },
+            "source": {
+              "$ref": "#/$defs/evidence"
+            }
+          },
+          "required": [
+            "status",
+            "kind",
+            "source"
+          ]
+        }
+      ]
+    },
+    "planned_operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "strategy": {
+          "enum": [
+            "face",
+            "pocket",
+            "drill",
+            "contour"
+          ]
+        },
+        "template_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "template_revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "tool_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "parameter_source": {
+          "$ref": "#/$defs/parameter_source"
+        }
+      },
+      "required": [
+        "sequence",
+        "id",
+        "strategy",
+        "template_id",
+        "template_revision",
+        "tool_ref",
+        "parameter_source"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    }
+  }
+}

@@ -1,0 +1,231 @@
+{
+  "source": "Fusion_360_CAM_Initialization_Pack_v0.2.0.zip",
+  "baseline_archive_sha256": "81258c9a1dc8dc4fc6288c76adc1922db2c3cea1abf0ce9acdaf611e14484ea4",
+  "original_reconstructed_baseline_sha256": "7cc1503a4bf7050088abfc512da284ce28f38339655bd39b7b9a6d962618a197",
+  "kind": "approved_adr_revision",
+  "revision": "0.3.0",
+  "accepted_adrs": [
+    "ADR-0001",
+    "ADR-0002",
+    "ADR-0003"
+  ],
+  "proposed_adrs": [],
+  "manifest_excludes_itself": true,
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "size_bytes": 2087,
+      "sha256": "3d018b9e9ca0b3a434a49b48f872983ddccab7d1af4ce9d59d85ccc867d663fc"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "size_bytes": 3496,
+      "sha256": "6258c37291fce2e07d136137f75c3b155736bc588462131fad1f69aa2d81a7e9"
+    },
+    {
+      "path": "EXTRACTION_NOTES.md",
+      "size_bytes": 2126,
+      "sha256": "91da196ad4ed4591467c96134f1e49650a6264a79f4d3bce12281fd03c86477e"
+    },
+    {
+      "path": "ORCHESTRATION_PACK.md",
+      "size_bytes": 182525,
+      "sha256": "cab09d83e00cc6dd5285fd09d099a3a37feb81736dd778bc0709cfa9f0cfdc4f"
+    },
+    {
+      "path": "PROJECT_CHARTER.md",
+      "size_bytes": 3352,
+      "sha256": "e4226e7402bc32edf86da647e77e201065c6710a0559dd1c7e2ae3f590579bab"
+    },
+    {
+      "path": "PROJECT_INSTRUCTIONS.md",
+      "size_bytes": 1452,
+      "sha256": "ae8096c670190d7d71a0d464332fdbc3f64cc19c963bcb5287a8ef572ffe09b3"
+    },
+    {
+      "path": "PROJECT_STATUS.md",
+      "size_bytes": 2956,
+      "sha256": "c96d03fe9956401829fe101d4c2b25d93becd4b8395f5ee0df0e6a8cfc3ac778"
+    },
+    {
+      "path": "REQUIREMENTS.md",
+      "size_bytes": 4265,
+      "sha256": "b5211ca0e0581b987f3fba0ad44d6cde22d59ca965a3e7f8ffaa82afb093a432"
+    },
+    {
+      "path": "ROADMAP.md",
+      "size_bytes": 1857,
+      "sha256": "d2f875721da8d88d4c45e3fa79ddbbd78a0e75945c13210c25791a62fc7f4a10"
+    },
+    {
+      "path": "SAFETY.md",
+      "size_bytes": 2750,
+      "sha256": "3713a2c90eb2fd1b6dba83fec4592820c0c8688b2b2d6a1839f187047f8ff8da"
+    },
+    {
+      "path": "VALIDATION_RESULTS.json",
+      "size_bytes": 4531,
+      "sha256": "a55c5c2d3fb24e6f63796674ad93383b5435bc90946fb2010728a448e9ae5495"
+    },
+    {
+      "path": "contracts/handoff.schema.json",
+      "size_bytes": 4968,
+      "sha256": "59db05062e7928f5166f7953e41547ae3a4d38ca3b36cad85c22274ea34fa5da"
+    },
+    {
+      "path": "contracts/job.schema.json",
+      "size_bytes": 14566,
+      "sha256": "d7dbc40dd79a1b2b4f7a4e16ff1374d3c73e553045076c25fe8d0c8fdde01d9a"
+    },
+    {
+      "path": "contracts/plan.schema.json",
+      "size_bytes": 18107,
+      "sha256": "973d5725889055e1e02e550182623ad920a42163982cd4d8464239dadb193ffc"
+    },
+    {
+      "path": "contracts/result.schema.json",
+      "size_bytes": 19924,
+      "sha256": "b19f1a02dd50e1060720c8ae9eeb0114c5f17bb1f4e16ee1cf6474f9727ce499"
+    },
+    {
+      "path": "docs/BENCHMARK_FIXTURE.md",
+      "size_bytes": 1897,
+      "sha256": "28de5080a3a8e3eee127eab822280410b114636078b3a8aa4634f3254a538e14"
+    },
+    {
+      "path": "docs/CONTRACTS.md",
+      "size_bytes": 8643,
+      "sha256": "b3caf28222de38fbefe66d7bb5e28e4e66b0ec40083db8a89ead50ea32e7fae9"
+    },
+    {
+      "path": "docs/INSTALLATION_RUNBOOK.md",
+      "size_bytes": 2242,
+      "sha256": "77e5b080188f2f37ae362d77078ddeff5b6deb0d0c78bed6b4ff315226f90d2e"
+    },
+    {
+      "path": "docs/LEGACY_INVENTORY.md",
+      "size_bytes": 1601,
+      "sha256": "67e209e38750db42e5a98227a2759a5d4e36f5f8fdee61190f8ab1d2744cd8f1"
+    },
+    {
+      "path": "docs/REVISION_0.2.0.md",
+      "size_bytes": 2031,
+      "sha256": "78d83904b1c9b7ec7ed5180246d88cce0601168565ffef61377f0ac9b447c885"
+    },
+    {
+      "path": "docs/REVISION_0.3.0.md",
+      "size_bytes": 4364,
+      "sha256": "31d802ae1fa26974099bc54b9730e8380de52a369fcc52c5ba6881174d14cc3a"
+    },
+    {
+      "path": "docs/SPRINT_0_BACKLOG.md",
+      "size_bytes": 2006,
+      "sha256": "ff566d98fa759319ee5b1845709e7e15382255639be6d2092f598fa11429189f"
+    },
+    {
+      "path": "docs/VALIDATION.md",
+      "size_bytes": 3287,
+      "sha256": "5a597563a755bf2f43d0a28cb4b077bf3257d058b9d57fd681a362d2ec772c14"
+    },
+    {
+      "path": "docs/decisions/ADR-0001-v1-scope.md",
+      "size_bytes": 3106,
+      "sha256": "4769f5f2b8bf717f0300cf13b67ba8d2dda72fdde30f97598a16e6d925e5bbc4"
+    },
+    {
+      "path": "docs/decisions/ADR-0002-execution-surfaces.md",
+      "size_bytes": 3982,
+      "sha256": "7d1e11b676c775b65a272065ed33d3af2ed167dd5fce4013f01a280c7ea84230"
+    },
+    {
+      "path": "docs/decisions/ADR-0003-units-and-fail-closed.md",
+      "size_bytes": 3390,
+      "sha256": "7e1881bbcf541fe57dcb89797e8c7d2fcee831267ab9d73e1e6b304b3c2cfbe9"
+    },
+    {
+      "path": "docs/runbooks/FUSION_MCP_CAPABILITY_SPIKE.md",
+      "size_bytes": 3090,
+      "sha256": "7ccc57564df4146e9db28d7c13f0473bec100adab3bb1762a8f05aca27b15136"
+    },
+    {
+      "path": "examples/handoff.example.json",
+      "size_bytes": 1326,
+      "sha256": "8f0b26095e0c74181afa1f18306eecc51a2ed8687ce008d96fc30f80d45ee7c3"
+    },
+    {
+      "path": "examples/job.example.json",
+      "size_bytes": 1746,
+      "sha256": "05d6d051a7f8aa3859cecff474075bd7fa1ec0dce8570b6753d80720d042f122"
+    },
+    {
+      "path": "examples/plan.example.json",
+      "size_bytes": 1854,
+      "sha256": "dad332d2cbab56ce8eec44f7b8976ecdbf228f30add53720dbdc7e90e6b1cc88"
+    },
+    {
+      "path": "examples/result.example.json",
+      "size_bytes": 1620,
+      "sha256": "184286e7c6389d46c3ec9548cee2aeb4da7630f928b853e55e84a7259a41d406"
+    },
+    {
+      "path": "prompts/00_PROJECT_ORCHESTRATOR.md",
+      "size_bytes": 986,
+      "sha256": "b0212f8c41cf2c1c8774af92484339cb70ed5c7e6d6e9ada8f33f51d829a7ed4"
+    },
+    {
+      "path": "prompts/01_FUSION_API_RESEARCH.md",
+      "size_bytes": 607,
+      "sha256": "faee3c1cd07fce63dede8c1d479c3b684d670b642565ac56d9494249f59a1c94"
+    },
+    {
+      "path": "prompts/02_AUTODESK_MCP_RESEARCH.md",
+      "size_bytes": 710,
+      "sha256": "a077401b6193852e53a1186fdaf8fbf584fd7afbe1dce247afd53a8b21d37a69"
+    },
+    {
+      "path": "prompts/03_GEOMETRY_FEATURE_RECOGNITION.md",
+      "size_bytes": 521,
+      "sha256": "52c07a16cb80185150e74440e3e8d61029cc415189d86aaf79e3cb10b26d94c3"
+    },
+    {
+      "path": "prompts/04_MACHINING_PHYSICS_TOOLING.md",
+      "size_bytes": 474,
+      "sha256": "835813629d7204c747661d5c15ffeabe6c00a7a07d8cd4c26c3d0de1f625d6f8"
+    },
+    {
+      "path": "prompts/05_CAM_PROCESS_PLANNING.md",
+      "size_bytes": 483,
+      "sha256": "2411bf4f2194aee355659fd580648d361317f7d1dc46648922e888f8cbbc9baf"
+    },
+    {
+      "path": "prompts/06_TESTING_VALIDATION.md",
+      "size_bytes": 438,
+      "sha256": "1c59109e1864d0148e6cff5497d5bd828483c9f1df600281017ed18c5785617f"
+    },
+    {
+      "path": "prompts/07_DEVELOPMENT_WORKSPACE.md",
+      "size_bytes": 895,
+      "sha256": "d71fe86d38c295159a6378240ddf4b1cd9c6d15105f99cca8d5f99ac8305687a"
+    },
+    {
+      "path": "research/ADR-0002_PRE_APPROVAL_REVIEW.md",
+      "size_bytes": 10703,
+      "sha256": "d962d50ec5c0ba5941792870f32e39724bf8aeef4792910e345339819bd4d138"
+    },
+    {
+      "path": "scripts/contract_checks.py",
+      "size_bytes": 11084,
+      "sha256": "dcc80f3c189cd174c9fa8dbe8e08135f9e708599932beb74a94bbb52fbb7ce0a"
+    },
+    {
+      "path": "scripts/validate_contract_examples.py",
+      "size_bytes": 1084,
+      "sha256": "62ffd6fb447d213c34fe4b9b24b719ec2fddccca644dc13ff99e4b93850f6ee4"
+    },
+    {
+      "path": "tests/test_contracts.py",
+      "size_bytes": 19345,
+      "sha256": "fce65a4ae05300d3258a03e12057c5fad8ff78e33a7d63cae293d967de3c22cc"
+    }
+  ]
+}

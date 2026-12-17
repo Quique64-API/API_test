@@ -1,0 +1,41 @@
+{
+  "schema_version": "0.3.0",
+  "handoff_id": "MCP-001",
+  "topic": "fusion-mcp-capability-spike",
+  "status": "review_required",
+  "scope": "Record local desktop MCP capabilities in Enrique’s installed environment under FND-009; separate research, not a CAM execution handoff.",
+  "evidence": [
+    {
+      "kind": "documented",
+      "description": "Proposed spike runbook; no local capabilities have been observed."
+    }
+  ],
+  "findings": [],
+  "recommendations": [
+    "Keep direct local Python API as the sole V1 CAM execution backend. Record MCP discovery separately from CAM results."
+  ],
+  "tests_required": [
+    "Run local capability discovery and store the manifest."
+  ],
+  "safety_implications": [
+    "No CAM mutation, path generation, arbitrary code invocation, NC or controller connection during the spike. A reversible non-CAM write requires separate explicit confirmation and a disposable fixture."
+  ],
+  "open_questions": [
+    "Does the installed local MCP expose CAM inspection or controlled code execution?"
+  ],
+  "affected_paths": [
+    "adapters/fusion_mcp/",
+    "runs/"
+  ],
+  "approval": {
+    "owner": "Enrique",
+    "approved": false,
+    "date": null
+  },
+  "kind": "research",
+  "implementation_milestone": null,
+  "accepted_adr_ids": [
+    "ADR-0002"
+  ],
+  "execution_surface": null
+}

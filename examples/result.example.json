@@ -1,0 +1,59 @@
+{
+  "schema_version": "0.3.0",
+  "run_id": "example-no-run",
+  "job_id": "fixture-facing-001",
+  "job_sha256": "a624b10de9ec21c76268b09d66609fa812d8707b16a781fd59bcfb1b8adb5d1f",
+  "plan_id": "plan-fixture-facing-001",
+  "plan_sha256": "6011a13f1eaa5c4f6ead840640d674ec9b54b5f9f799cc2efadccefae73bc025",
+  "milestone": "milestone_1",
+  "units": {
+    "length": "mm",
+    "rotational_speed": "rpm",
+    "linear_feed": "mm/min",
+    "cutting_speed": "m/min",
+    "feed_per_tooth": "mm/tooth",
+    "angle": "degrees"
+  },
+  "status": "blocked",
+  "environment": {
+    "git_commit": null,
+    "execution_surface": null,
+    "fusion_version": null,
+    "capability_evidence": null
+  },
+  "cam": {
+    "setup_count": 0,
+    "expected_operations": 1,
+    "generated_operations": 0,
+    "observed_operations": [],
+    "setup_evidence": null,
+    "toolpath_evidence": null,
+    "toolpath_generation_completed": false,
+    "toolpath_valid": false,
+    "errors": [
+      {
+        "code": "ILLUSTRATIVE_JOB",
+        "message": "Structural example only; no CAM mutation is authorized.",
+        "field": "intent"
+      },
+      {
+        "code": "PREFLIGHT_NOT_RUN",
+        "message": "Actual fixture, inputs and approval evidence are not available.",
+        "field": "preflight"
+      }
+    ],
+    "warnings": []
+  },
+  "safety": {
+    "post_processed": false,
+    "machine_executed": false
+  },
+  "human_review": {
+    "reviewer": null,
+    "status": "pending",
+    "date": null,
+    "notes": "Illustrative blocked result; no Fusion run or simulation occurred.",
+    "simulation_evidence": null
+  },
+  "fixture_sha256": null
+}

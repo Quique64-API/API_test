@@ -1,0 +1,70 @@
+{
+  "schema_version": "0.3.0",
+  "plan_id": "plan-fixture-facing-001",
+  "job_id": "fixture-facing-001",
+  "job_sha256": "a624b10de9ec21c76268b09d66609fa812d8707b16a781fd59bcfb1b8adb5d1f",
+  "job_intent": "illustrative",
+  "milestone": "milestone_1",
+  "units": {
+    "length": "mm",
+    "rotational_speed": "rpm",
+    "linear_feed": "mm/min",
+    "cutting_speed": "m/min",
+    "feed_per_tooth": "mm/tooth",
+    "angle": "degrees"
+  },
+  "status": "blocked",
+  "model": {
+    "document_id": "EXAMPLE_DOCUMENT",
+    "document_revision": "EXAMPLE_REVISION",
+    "fixture_sha256": null,
+    "body_name": "CAM_TEST_PART",
+    "body_path": "EXAMPLE_OCCURRENCE/CAM_TEST_PART"
+  },
+  "setup": {
+    "wcs": {
+      "orientation": "model",
+      "origin": "stock_top_center"
+    },
+    "stock": {
+      "type": "fixed_box",
+      "x_mm": 60.0,
+      "y_mm": 40.0,
+      "z_mm": 12.0,
+      "placement": {
+        "reference": "model_origin",
+        "orientation": "model_axes",
+        "min_corner_mm": null
+      }
+    }
+  },
+  "operations": [],
+  "preflight": {
+    "status": "not_run",
+    "checks": {
+      "fixture_body_identity": null,
+      "wcs_stock_placement": null,
+      "tool_holder_identity": null,
+      "machine_material_applicability": null,
+      "template_cutting_parameters": null,
+      "unit_conversion_compatibility": null,
+      "fusion_capabilities": null,
+      "controlled_document": null
+    },
+    "implementation_handoff": null,
+    "milestone_1_acceptance": null
+  },
+  "blocking_errors": [
+    {
+      "code": "ILLUSTRATIVE_JOB",
+      "message": "Structural example only; no CAM mutation is authorized.",
+      "field": "intent"
+    },
+    {
+      "code": "PREFLIGHT_NOT_RUN",
+      "message": "Actual fixture, inputs and approval evidence are not available.",
+      "field": "preflight"
+    }
+  ],
+  "execution_surface": null
+}

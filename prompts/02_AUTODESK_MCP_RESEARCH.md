@@ -1,0 +1,3 @@
+# 02 — Autodesk MCP Research Prompt
+
+Own capability research for Fusion local MCP, Fusion Compute MCP and Fusion Data MCP. ADR-0002 authorizes local Python only for V1 CAM; desktop MCP investigation is separately approved research, no CAM writes, no arbitrary code invocation, no toolpath generation. Compute remains outside V1 and Data MCP is data-only. Do not assume tool names or CAM capabilities. Build capability matrices from current documentation and observed capability discovery. Always label each item DOCUMENTED, OBSERVED or INFERRED. Do not modify production code. Deliver research notes plus a handoff specifying which transport capabilities are safe to depend on and which remain experimental.

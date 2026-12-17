@@ -1,0 +1,50 @@
+{
+  "actual_test_performed": true,
+  "contract_version": "0.3.0",
+  "validator": "jsonschema 4.26.0 Draft 2020-12",
+  "python_version": "3.12.16",
+  "environment": "Linux x86_64",
+  "passed": true,
+  "validation_date": "2026-12-17",
+  "results": {
+    "job": {
+      "schema_valid": true,
+      "example_valid": true
+    },
+    "plan": {
+      "schema_valid": true,
+      "example_valid": true
+    },
+    "result": {
+      "schema_valid": true,
+      "example_valid": true
+    },
+    "handoff": {
+      "schema_valid": true,
+      "example_valid": true
+    },
+    "example_bundle": {
+      "cross_contract_valid": true,
+      "plan_status": "blocked",
+      "result_status": "blocked"
+    }
+  },
+  "regression_suite": {
+    "command": "python -m unittest discover -s tests -v",
+    "test_methods_run": 28,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": true,
+    "output": "test_all_examples_valid (test_contracts.ContractTests.test_all_examples_valid) ... ok\ntest_all_implementation_adrs_required (test_contracts.ContractTests.test_all_implementation_adrs_required) ... ok\ntest_attempted_result_capabilities_match_plan (test_contracts.ContractTests.test_attempted_result_capabilities_match_plan) ... ok\ntest_awaiting_review_and_rejected_review (test_contracts.ContractTests.test_awaiting_review_and_rejected_review) ... ok\ntest_blocked_result_cannot_claim_execution (test_contracts.ContractTests.test_blocked_result_cannot_claim_execution) ... ok\ntest_blocked_surface_recording (test_contracts.ContractTests.test_blocked_surface_recording) ... ok\ntest_candidate_dispatch_m2_requires_accepted_local_python_m1 (test_contracts.ContractTests.test_candidate_dispatch_m2_requires_accepted_local_python_m1) ... ok\ntest_candidate_dispatch_rejects_wrong_runtime_or_blocked_plan (test_contracts.ContractTests.test_candidate_dispatch_rejects_wrong_runtime_or_blocked_plan) ... ok\ntest_domain_tool_refs (test_contracts.ContractTests.test_domain_tool_refs) ... ok\ntest_duplicate_id (test_contracts.ContractTests.test_duplicate_id) ... ok\ntest_duplicate_tool_ref (test_contracts.ContractTests.test_duplicate_tool_ref) ... ok\ntest_handoff_approval_consistency (test_contracts.ContractTests.test_handoff_approval_consistency) ... ok\ntest_handoff_required_and_approved (test_contracts.ContractTests.test_handoff_required_and_approved) ... ok\ntest_handoff_surface_and_research_separation (test_contracts.ContractTests.test_handoff_surface_and_research_separation) ... ok\ntest_job_and_plan_fingerprints (test_contracts.ContractTests.test_job_and_plan_fingerprints) ... ok\ntest_job_scope_and_required_inputs (test_contracts.ContractTests.test_job_scope_and_required_inputs) ... ok\ntest_m1_synthetic_positive (test_contracts.ContractTests.test_m1_synthetic_positive) ... ok\ntest_m2_prior_acceptance (test_contracts.ContractTests.test_m2_prior_acceptance) ... ok\ntest_m2_synthetic_positive (test_contracts.ContractTests.test_m2_synthetic_positive) ... ok\ntest_m2_wrong_order_or_count (test_contracts.ContractTests.test_m2_wrong_order_or_count) ... ok\ntest_old_contract_versions_rejected (test_contracts.ContractTests.test_old_contract_versions_rejected) ... ok\ntest_plan_guards (test_contracts.ContractTests.test_plan_guards) ... ok\ntest_plan_operation_identity (test_contracts.ContractTests.test_plan_operation_identity) ... ok\ntest_ready_plan_surface_gate (test_contracts.ContractTests.test_ready_plan_surface_gate) ... ok\ntest_result_guards (test_contracts.ContractTests.test_result_guards) ... ok\ntest_result_operation_identity (test_contracts.ContractTests.test_result_operation_identity) ... ok\ntest_result_surface_all_attempted_states (test_contracts.ContractTests.test_result_surface_all_attempted_states) ... ok\ntest_unapproved_applicability_rule (test_contracts.ContractTests.test_unapproved_applicability_rule) ... ok\n\n----------------------------------------------------------------------\nRan 28 tests in 0.340s\n\nOK"
+  },
+  "evidence_status": {
+    "schema_and_example_validation": "PASSED",
+    "pure_cross_contract_regression": "PASSED",
+    "pure_candidate_dispatch_rejection": "PASSED",
+    "actual_fusion_mcp_preflight": "BLOCKED",
+    "actual_fixture_cam_toolpath_and_simulation": "BLOCKED",
+    "git_repository_installation": "NOT_PERFORMED"
+  },
+  "scope_note": "Schema and pure synthetic contract tests only. No actual tooling, fixture, Fusion/MCP, CAM, unit conversion, machine, toolpath, simulation, actual dispatch or repository behaviour tested; no execution authorized."
+}
